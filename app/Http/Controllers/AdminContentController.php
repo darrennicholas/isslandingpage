@@ -1,0 +1,2193 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\CmsSection;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
+use Illuminate\View\View;
+
+class AdminContentController extends Controller
+{
+    /**
+     * Icons available for mission items.
+     *
+     * @var list<string>
+     */
+    private const MISSION_ICONS = [
+        'droplet', 'shield-check', 'handshake', 'wrench', 'truck', 'lightbulb',
+        'heart-pulse', 'hospital', 'flask', 'users', 'globe', 'package', 'layers',
+        'check', 'building', 'flag',
+    ];
+
+    /**
+     * Products available in the fixed three-column comparison.
+     *
+     * @var list<string>
+     */
+    private const COMPARISON_SLUGS = ['mk-hdf', 'mk-hd2', 'mk-hd1'];
+
+    /**
+     * Show the editor for a landing page section.
+     */
+    public function edit(string $section): View
+    {
+        $config = $this->sectionConfig($section);
+        $data = CmsSection::content($section);
+        $record = CmsSection::query()->where('key', $section)->first();
+        $view = match ($section) {
+            'home.stats' => 'admin.content.stats',
+            'home.distribution' => 'admin.content.distribution',
+            'home.categories' => 'admin.content.categories',
+            'home.news' => 'admin.content.news',
+            'home.cta' => 'admin.content.cta',
+            'about.company' => 'admin.content.about-company',
+            'about.profile' => 'admin.content.about-profile',
+            'about.milestones' => 'admin.content.about-milestones',
+            'about.mkcells' => 'admin.content.about-mkcells',
+            'about.vision' => 'admin.content.about-vision',
+            'about.missions' => 'admin.content.about-missions',
+            'products.hero' => 'admin.content.products-hero',
+            'products.portfolio' => 'admin.content.products-portfolio',
+            'products.categories' => 'admin.content.product-categories',
+            'products.services' => 'admin.content.services',
+            'products.comparison' => 'admin.content.comparisons',
+            'news.hero' => 'admin.content.news-hero',
+            'news.highlights' => 'admin.content.news-highlights',
+            'news.publications' => 'admin.content.publications',
+            'contact.social' => 'admin.content.contact-social',
+            'products.bundles' => 'admin.content.products-bundles',
+            default => 'admin.content.edit',
+        };
+
+        return view($view, compact('section', 'config', 'data', 'record'));
+    }
+
+    /**
+     * Show the form for creating a category card.
+     */
+    public function createCategory(): View
+    {
+        $section = 'home.categories';
+        $this->sectionConfig($section);
+        abort_unless($section === 'home.categories', 404);
+
+        $data = CmsSection::content($section);
+        $cards = CmsSection::categoryCards($data);
+        $card = [
+            'id' => max(array_column($cards, 'id') ?: [0]) + 1,
+            'title' => '',
+            'icon' => 'flask',
+            'image' => '',
+            'description' => '',
+            'status' => 'draft',
+        ];
+        $isCreating = true;
+
+        return view('admin.content.category-edit', compact('section', 'data', 'card', 'isCreating'));
+    }
+
+    /**
+     * Store a new category card.
+     */
+    public function storeCategory(Request $request): RedirectResponse
+    {
+        $section = 'home.categories';
+        $config = $this->sectionConfig($section);
+        abort_unless($section === 'home.categories', 404);
+
+        $this->validateCategory($request, $config);
+
+        $data = CmsSection::content($section);
+        $this->applySectionFields($request, $config, $data);
+        $cards = CmsSection::categoryCards($data);
+        $id = max(array_column($cards, 'id') ?: [0]) + 1;
+        $cardData = $this->categoryCardData($request);
+        $cardData['icon'] = 'image';
+        $cardData['image'] = $this->categoryImage($request, null) ?? '';
+        $cards[] = ['id' => $id] + $cardData;
+        $data['cards'] = $cards;
+
+        CmsSection::query()->updateOrCreate(['key' => $section], ['data' => $data]);
+
+        return redirect()
+            ->route('admin.content.edit', ['section' => $section])
+            ->with('status', __('Kategori berhasil ditambahkan.'));
+    }
+
+    /**
+     * Show the form for editing a category card.
+     */
+    public function editCategory(int $card): View
+    {
+        $section = 'home.categories';
+        $this->sectionConfig($section);
+        abort_unless($section === 'home.categories', 404);
+
+        $data = CmsSection::content($section);
+        $current = collect(CmsSection::categoryCards($data))->firstWhere('id', $card);
+        abort_if($current === null, 404);
+
+        return view('admin.content.category-edit', [
+            'section' => $section,
+            'data' => $data,
+            'card' => $current,
+            'isCreating' => false,
+        ]);
+    }
+
+    /**
+     * Update a category card.
+     */
+    public function updateCategory(Request $request, int $card): RedirectResponse
+    {
+        $section = 'home.categories';
+        $config = $this->sectionConfig($section);
+        abort_unless($section === 'home.categories', 404);
+
+        $this->validateCategory($request, $config);
+
+        $data = CmsSection::content($section);
+        $this->applySectionFields($request, $config, $data);
+        $cards = CmsSection::categoryCards($data);
+        $index = collect($cards)->search(fn (array $item): bool => $item['id'] === $card);
+        abort_if($index === false, 404);
+
+        $oldIcon = $cards[$index]['icon'] ?? 'image';
+        $oldImage = $cards[$index]['image'] ?? null;
+        $cards[$index] = ['id' => $card, 'icon' => $oldIcon] + $this->categoryCardData($request);
+        $cards[$index]['image'] = $this->categoryImage($request, $oldImage) ?? '';
+        $data['cards'] = $cards;
+
+        CmsSection::query()->updateOrCreate(['key' => $section], ['data' => $data]);
+
+        return redirect()
+            ->route('admin.content.edit', ['section' => $section])
+            ->with('status', __('Kategori berhasil diperbarui.'));
+    }
+
+    /**
+     * Delete a category card.
+     */
+    public function deleteCategory(int $card): RedirectResponse
+    {
+        $section = 'home.categories';
+        $this->sectionConfig($section);
+        abort_unless($section === 'home.categories', 404);
+
+        $data = CmsSection::content($section);
+        $cards = CmsSection::categoryCards($data);
+        $filtered = array_values(array_filter($cards, fn (array $item): bool => $item['id'] !== $card));
+        abort_if(count($filtered) === count($cards), 404);
+
+        $data['cards'] = $filtered;
+        CmsSection::query()->updateOrCreate(['key' => $section], ['data' => $data]);
+
+        return redirect()
+            ->route('admin.content.edit', ['section' => $section])
+            ->with('status', __('Kategori berhasil dihapus.'));
+    }
+
+    /**
+     * Validate category card and section fields.
+     *
+     * @param  array<string, mixed>  $config
+     */
+    private function validateCategory(Request $request, array $config): void
+    {
+        $rules = [
+            'card.title' => ['required', 'string', 'max:40'],
+            'card.description' => ['nullable', 'string', 'max:400'],
+            'card.status' => ['required', Rule::in(['published', 'draft'])],
+            'card_image' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:4096'],
+        ];
+        $attributes = [
+            'card.title' => 'Judul kategori',
+            'card.description' => 'Deskripsi kategori',
+            'card.status' => 'Status kategori',
+            'card_image' => 'Gambar kategori',
+        ];
+
+        foreach ($config['fields'] as $field) {
+            $rules["fields.{$field['name']}"] = $field['rules'] ?? ['nullable', 'string'];
+            $attributes["fields.{$field['name']}"] = $field['label'];
+        }
+
+        $request->validate($rules, [], $attributes);
+    }
+
+    /**
+     * Apply section-level fields from the request.
+     *
+     * @param  array<string, mixed>  $config
+     * @param  array<string, mixed>  $data
+     */
+    private function applySectionFields(Request $request, array $config, array &$data): void
+    {
+        foreach ($config['fields'] as $field) {
+            $name = $field['name'];
+
+            if ($request->exists("fields.{$name}")) {
+                $data[$name] = $request->input("fields.{$name}", '');
+            }
+        }
+    }
+
+    /**
+     * Get category card data from the request.
+     *
+     * @return array<string, string>
+     */
+    private function categoryCardData(Request $request): array
+    {
+        return [
+            'title' => (string) $request->input('card.title'),
+            'description' => (string) $request->input('card.description', ''),
+            'status' => (string) $request->input('card.status'),
+        ];
+    }
+
+    /**
+     * Store a replacement category image and remove the old upload.
+     */
+    private function categoryImage(Request $request, ?string $oldPath): ?string
+    {
+        $file = $request->file('card_image');
+
+        if ($file === null) {
+            return $oldPath;
+        }
+
+        $storedPath = $file->store('cms', 'public');
+
+        if (is_string($oldPath) && str_starts_with($oldPath, 'storage/cms/')) {
+            Storage::disk('public')->delete(str_replace('storage/', '', $oldPath));
+        }
+
+        return 'storage/'.$storedPath;
+    }
+
+    /**
+     * Show the form for creating a news item.
+     */
+    public function createNews(): View
+    {
+        $section = 'home.news';
+        $this->sectionConfig($section);
+
+        $data = CmsSection::content($section);
+        $items = CmsSection::newsItems($data);
+        $item = [
+            'id' => max(array_column($items, 'id') ?: [0]) + 1,
+            'title' => '',
+            'tag' => '',
+            'category' => 'Berita',
+            'date' => now()->translatedFormat('d F Y'),
+            'image' => '',
+            'url' => '',
+            'status' => 'draft',
+        ];
+        $isCreating = true;
+
+        return view('admin.content.news-edit', compact('section', 'data', 'item', 'isCreating'));
+    }
+
+    /**
+     * Store a new news item.
+     */
+    public function storeNews(Request $request): RedirectResponse
+    {
+        $section = 'home.news';
+        $config = $this->sectionConfig($section);
+
+        $this->validateNews($request, $config);
+
+        $data = CmsSection::content($section);
+        $this->applySectionFields($request, $config, $data);
+        $items = CmsSection::newsItems($data);
+        $id = max(array_column($items, 'id') ?: [0]) + 1;
+        $itemData = $this->newsItemData($request);
+        $itemData['image'] = $this->newsImage($request, null) ?? '';
+        $items[] = ['id' => $id] + $itemData;
+        $data['items'] = $items;
+
+        CmsSection::query()->updateOrCreate(['key' => $section], ['data' => $data]);
+
+        return redirect()
+            ->route('admin.content.edit', ['section' => $section])
+            ->with('status', __('Berita berhasil ditambahkan.'));
+    }
+
+    /**
+     * Show the form for editing a news item.
+     */
+    public function editNews(int $item): View
+    {
+        $section = 'home.news';
+        $this->sectionConfig($section);
+
+        $data = CmsSection::content($section);
+        $current = collect(CmsSection::newsItems($data))->firstWhere('id', $item);
+        abort_if($current === null, 404);
+
+        return view('admin.content.news-edit', [
+            'section' => $section,
+            'data' => $data,
+            'item' => $current,
+            'isCreating' => false,
+        ]);
+    }
+
+    /**
+     * Update a news item.
+     */
+    public function updateNews(Request $request, int $item): RedirectResponse
+    {
+        $section = 'home.news';
+        $config = $this->sectionConfig($section);
+
+        $this->validateNews($request, $config);
+
+        $data = CmsSection::content($section);
+        $this->applySectionFields($request, $config, $data);
+        $items = CmsSection::newsItems($data);
+        $index = collect($items)->search(fn (array $row): bool => $row['id'] === $item);
+        abort_if($index === false, 404);
+
+        $oldImage = $items[$index]['image'] ?? null;
+        $items[$index] = ['id' => $item] + $this->newsItemData($request);
+        $items[$index]['image'] = $this->newsImage($request, $oldImage) ?? '';
+        $data['items'] = $items;
+
+        CmsSection::query()->updateOrCreate(['key' => $section], ['data' => $data]);
+
+        return redirect()
+            ->route('admin.content.edit', ['section' => $section])
+            ->with('status', __('Berita berhasil diperbarui.'));
+    }
+
+    /**
+     * Delete a news item.
+     */
+    public function deleteNews(int $item): RedirectResponse
+    {
+        $section = 'home.news';
+        $this->sectionConfig($section);
+
+        $data = CmsSection::content($section);
+        $items = CmsSection::newsItems($data);
+        $current = collect($items)->firstWhere('id', $item);
+        abort_if($current === null, 404);
+
+        if (is_string($current['image'] ?? null) && str_starts_with($current['image'], 'storage/cms/')) {
+            Storage::disk('public')->delete(str_replace('storage/', '', $current['image']));
+        }
+
+        $data['items'] = array_values(array_filter($items, fn (array $row): bool => $row['id'] !== $item));
+
+        CmsSection::query()->updateOrCreate(['key' => $section], ['data' => $data]);
+
+        return redirect()
+            ->route('admin.content.edit', ['section' => $section])
+            ->with('status', __('Berita berhasil dihapus.'));
+    }
+
+    /**
+     * Validate news item and section fields.
+     *
+     * @param  array<string, mixed>  $config
+     */
+    private function validateNews(Request $request, array $config): void
+    {
+        $rules = [
+            'item.title' => ['required', 'string', 'max:160'],
+            'item.tag' => ['nullable', 'string', 'max:60'],
+            'item.category' => ['nullable', 'string', 'max:60'],
+            'item.date' => ['nullable', 'string', 'max:60'],
+            'item.url' => ['nullable', 'string', 'max:255'],
+            'item.status' => ['required', Rule::in(['published', 'draft'])],
+            'item_image' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:4096'],
+        ];
+        $attributes = [
+            'item.title' => 'Judul berita',
+            'item.tag' => 'Tag berita',
+            'item.category' => 'Kategori berita',
+            'item.date' => 'Tanggal berita',
+            'item.url' => 'URL berita',
+            'item.status' => 'Status berita',
+            'item_image' => 'Gambar berita',
+        ];
+
+        foreach ($config['fields'] as $field) {
+            $rules["fields.{$field['name']}"] = $field['rules'] ?? ['nullable', 'string'];
+            $attributes["fields.{$field['name']}"] = $field['label'];
+        }
+
+        $request->validate($rules, [], $attributes);
+    }
+
+    /**
+     * Get news item data from the request.
+     *
+     * @return array<string, string>
+     */
+    private function newsItemData(Request $request): array
+    {
+        return [
+            'title' => (string) $request->input('item.title'),
+            'tag' => (string) $request->input('item.tag', ''),
+            'category' => (string) $request->input('item.category', ''),
+            'date' => (string) $request->input('item.date', ''),
+            'url' => (string) $request->input('item.url', ''),
+            'status' => (string) $request->input('item.status'),
+        ];
+    }
+
+    /**
+     * Store a replacement news image and remove the old upload.
+     */
+    private function newsImage(Request $request, ?string $oldPath): ?string
+    {
+        $file = $request->file('item_image');
+
+        if ($file === null) {
+            return $oldPath;
+        }
+
+        $storedPath = $file->store('cms', 'public');
+
+        if (is_string($oldPath) && str_starts_with($oldPath, 'storage/cms/')) {
+            Storage::disk('public')->delete(str_replace('storage/', '', $oldPath));
+        }
+
+        return 'storage/'.$storedPath;
+    }
+
+    /**
+     * Show the form for creating a mission item.
+     */
+    public function createMission(): View
+    {
+        $section = 'about.missions';
+        $this->sectionConfig($section);
+
+        $data = CmsSection::content($section);
+        $items = CmsSection::missionItems($data);
+        $item = [
+            'id' => max(array_column($items, 'id') ?: [0]) + 1,
+            'icon' => 'lightbulb',
+            'text' => '',
+            'status' => 'draft',
+        ];
+        $isCreating = true;
+
+        return view('admin.content.mission-edit', compact('section', 'data', 'item', 'isCreating'));
+    }
+
+    /**
+     * Store a new mission item.
+     */
+    public function storeMission(Request $request): RedirectResponse
+    {
+        $section = 'about.missions';
+        $config = $this->sectionConfig($section);
+
+        $this->validateMission($request, $config);
+
+        $data = CmsSection::content($section);
+        $this->applySectionFields($request, $config, $data);
+        $items = CmsSection::missionItems($data);
+        $id = max(array_column($items, 'id') ?: [0]) + 1;
+        $itemData = $this->missionItemData($request);
+        $itemData['icon'] = 'lightbulb';
+        $itemData['image'] = $this->missionImage($request, null) ?? '';
+        $items[] = ['id' => $id] + $itemData;
+        $data['items'] = $items;
+
+        CmsSection::query()->updateOrCreate(['key' => $section], ['data' => $data]);
+
+        return redirect()
+            ->route('admin.content.edit', ['section' => $section])
+            ->with('status', __('Butir misi berhasil ditambahkan.'));
+    }
+
+    /**
+     * Show the form for editing a mission item.
+     */
+    public function editMission(int $item): View
+    {
+        $section = 'about.missions';
+        $this->sectionConfig($section);
+
+        $data = CmsSection::content($section);
+        $current = collect(CmsSection::missionItems($data))->firstWhere('id', $item);
+        abort_if($current === null, 404);
+
+        return view('admin.content.mission-edit', [
+            'section' => $section,
+            'data' => $data,
+            'item' => $current,
+            'isCreating' => false,
+        ]);
+    }
+
+    /**
+     * Update a mission item.
+     */
+    public function updateMission(Request $request, int $item): RedirectResponse
+    {
+        $section = 'about.missions';
+        $config = $this->sectionConfig($section);
+
+        $this->validateMission($request, $config);
+
+        $data = CmsSection::content($section);
+        $this->applySectionFields($request, $config, $data);
+        $items = CmsSection::missionItems($data);
+        $index = collect($items)->search(fn (array $row): bool => $row['id'] === $item);
+        abort_if($index === false, 404);
+
+        $oldIcon = $items[$index]['icon'] ?? 'lightbulb';
+        $oldImage = $items[$index]['image'] ?? null;
+        $itemData = $this->missionItemData($request);
+        $itemData['icon'] = $oldIcon;
+        $itemData['image'] = $this->missionImage($request, $oldImage) ?? '';
+        $items[$index] = ['id' => $item] + $itemData;
+        $data['items'] = $items;
+
+        CmsSection::query()->updateOrCreate(['key' => $section], ['data' => $data]);
+
+        return redirect()
+            ->route('admin.content.edit', ['section' => $section])
+            ->with('status', __('Butir misi berhasil diperbarui.'));
+    }
+
+    /**
+     * Delete a mission item.
+     */
+    public function deleteMission(int $item): RedirectResponse
+    {
+        $section = 'about.missions';
+        $this->sectionConfig($section);
+
+        $data = CmsSection::content($section);
+        $items = CmsSection::missionItems($data);
+        $current = collect($items)->firstWhere('id', $item);
+        abort_if($current === null, 404);
+
+        if (is_string($current['image'] ?? null) && str_starts_with($current['image'], 'storage/cms/')) {
+            Storage::disk('public')->delete(str_replace('storage/', '', $current['image']));
+        }
+
+        $data['items'] = array_values(array_filter($items, fn (array $row): bool => $row['id'] !== $item));
+        CmsSection::query()->updateOrCreate(['key' => $section], ['data' => $data]);
+
+        return redirect()
+            ->route('admin.content.edit', ['section' => $section])
+            ->with('status', __('Butir misi berhasil dihapus.'));
+    }
+
+    /**
+     * Validate mission item and section fields.
+     *
+     * @param  array<string, mixed>  $config
+     */
+    private function validateMission(Request $request, array $config): void
+    {
+        $rules = [
+            'item.text' => ['required', 'string', 'max:500'],
+            'item.status' => ['required', Rule::in(['published', 'draft'])],
+            'item_image' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:4096'],
+        ];
+        $attributes = [
+            'item.text' => 'Isi butir misi',
+            'item.status' => 'Status misi',
+            'item_image' => 'Gambar misi',
+        ];
+
+        foreach ($config['fields'] as $field) {
+            $rules["fields.{$field['name']}"] = $field['rules'] ?? ['nullable', 'string'];
+            $attributes["fields.{$field['name']}"] = $field['label'];
+        }
+
+        $request->validate($rules, [], $attributes);
+    }
+
+    /**
+     * Get mission item data from the request.
+     *
+     * @return array<string, string>
+     */
+    private function missionItemData(Request $request): array
+    {
+        return [
+            'text' => (string) $request->input('item.text'),
+            'status' => (string) $request->input('item.status'),
+        ];
+    }
+
+    /**
+     * Store a replacement mission image and remove the old upload.
+     */
+    private function missionImage(Request $request, ?string $oldPath): ?string
+    {
+        $file = $request->file('item_image');
+
+        if ($file === null) {
+            return $oldPath;
+        }
+
+        $storedPath = $file->store('cms', 'public');
+
+        if (is_string($oldPath) && str_starts_with($oldPath, 'storage/cms/')) {
+            Storage::disk('public')->delete(str_replace('storage/', '', $oldPath));
+        }
+
+        return 'storage/'.$storedPath;
+    }
+
+    /**
+     * List products used by the comparison section.
+     */
+    public function comparisonIndex(): View
+    {
+        $section = 'products.comparison';
+        $config = $this->sectionConfig($section);
+
+        $data = CmsSection::content($section);
+        $items = CmsSection::comparisonItems($data);
+        $record = CmsSection::query()->where('key', $section)->first();
+        $products = collect(config('products.details', []))->only(self::COMPARISON_SLUGS)->all();
+
+        return view('admin.content.comparisons', compact('section', 'config', 'data', 'items', 'record', 'products'));
+    }
+
+    /**
+     * Show the form for editing a comparison product.
+     */
+    public function editComparison(int $item): View
+    {
+        $section = 'products.comparison';
+        $this->sectionConfig($section);
+
+        $data = CmsSection::content($section);
+        $current = collect(CmsSection::comparisonItems($data))->firstWhere('id', $item);
+        abort_if($current === null, 404);
+
+        return view('admin.content.comparison-edit', [
+            'section' => $section,
+            'data' => $data,
+            'item' => $current,
+            'products' => collect(config('products.details', []))->only(self::COMPARISON_SLUGS)->all(),
+        ]);
+    }
+
+    /**
+     * Update a comparison product.
+     */
+    public function updateComparison(Request $request, int $item): RedirectResponse
+    {
+        $section = 'products.comparison';
+        $this->sectionConfig($section);
+
+        $data = CmsSection::content($section);
+        $items = CmsSection::comparisonItems($data);
+        $index = collect($items)->search(fn (array $row): bool => $row['id'] === $item);
+        abort_if($index === false, 404);
+
+        $this->validateComparison($request, $items, $item);
+
+        $oldImage = $items[$index]['image'] ?? null;
+        $itemData = $this->comparisonData($request);
+        $itemData['image'] = $this->bundleImage($request, $oldImage, 'item_image') ?? '';
+        $items[$index] = ['id' => $item] + $itemData;
+        $data['items'] = $items;
+
+        CmsSection::query()->updateOrCreate(['key' => $section], ['data' => $data]);
+
+        return redirect()
+            ->route('admin.content.comparison.index')
+            ->with('status', __('Komparasi produk berhasil diperbarui.'));
+    }
+
+    /**
+     * Delete a comparison product.
+     */
+    public function deleteComparison(int $item): RedirectResponse
+    {
+        $section = 'products.comparison';
+        $this->sectionConfig($section);
+
+        $data = CmsSection::content($section);
+        $items = CmsSection::comparisonItems($data);
+        $current = collect($items)->firstWhere('id', $item);
+        abort_if($current === null, 404);
+
+        if (is_string($current['image'] ?? null) && str_starts_with($current['image'], 'storage/cms/')) {
+            Storage::disk('public')->delete(str_replace('storage/', '', $current['image']));
+        }
+
+        $data['items'] = array_values(array_filter($items, fn (array $row): bool => $row['id'] !== $item));
+
+        CmsSection::query()->updateOrCreate(['key' => $section], ['data' => $data]);
+
+        return redirect()
+            ->route('admin.content.comparison.index')
+            ->with('status', __('Komparasi produk berhasil dihapus.'));
+    }
+
+    /**
+     * Move a comparison product up or down.
+     */
+    public function moveComparison(int $item, string $direction): RedirectResponse
+    {
+        $section = 'products.comparison';
+        $this->sectionConfig($section);
+
+        $data = CmsSection::content($section);
+        $items = CmsSection::comparisonItems($data);
+        $index = collect($items)->search(fn (array $row): bool => $row['id'] === $item);
+        abort_if($index === false, 404);
+
+        $target = $direction === 'up' ? $index - 1 : $index + 1;
+
+        if (isset($items[$target])) {
+            [$items[$index], $items[$target]] = [$items[$target], $items[$index]];
+            $data['items'] = array_values($items);
+            CmsSection::query()->updateOrCreate(['key' => $section], ['data' => $data]);
+        }
+
+        return redirect()
+            ->route('admin.content.comparison.index')
+            ->with('status', __('Urutan komparasi berhasil diperbarui.'));
+    }
+
+    /**
+     * Validate comparison item data.
+     *
+     * @param  list<array<string, mixed>>  $items
+     */
+    private function validateComparison(Request $request, array $items, int $ignoreId): void
+    {
+        $request->validate([
+            'item.slug' => ['required', 'string', Rule::in(self::COMPARISON_SLUGS)],
+            'item.name' => ['required', 'string', 'max:120'],
+            'item.description' => ['nullable', 'string', 'max:1000'],
+            'item.url' => ['nullable', 'string', 'max:255'],
+            'item.status' => ['required', Rule::in(['published', 'draft'])],
+            'item_image' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:4096'],
+        ], [], [
+            'item.slug' => 'Produk',
+            'item.name' => 'Nama produk',
+            'item.description' => 'Deskripsi produk',
+            'item.url' => 'URL produk',
+            'item.status' => 'Status komparasi',
+            'item_image' => 'Gambar produk',
+        ]);
+
+        $slug = (string) $request->input('item.slug');
+        $duplicate = collect($items)->contains(fn (array $row): bool => $row['slug'] === $slug && $row['id'] !== $ignoreId);
+
+        if ($duplicate) {
+            throw ValidationException::withMessages(['item.slug' => __('Produk ini sudah dipakai pada kolom komparasi lain.')]);
+        }
+    }
+
+    /**
+     * Get comparison item data from the request.
+     *
+     * @return array<string, string>
+     */
+    private function comparisonData(Request $request): array
+    {
+        return [
+            'slug' => (string) $request->input('item.slug'),
+            'name' => (string) $request->input('item.name'),
+            'description' => (string) $request->input('item.description', ''),
+            'url' => (string) $request->input('item.url', ''),
+            'status' => (string) $request->input('item.status'),
+        ];
+    }
+
+    /**
+     * List news publications managed by the Ruang Publikasi menu.
+     */
+    public function publicationIndex(): View
+    {
+        $section = 'news.publications';
+        $config = $this->sectionConfig($section);
+
+        $data = CmsSection::content($section);
+        $items = CmsSection::publicationItems($data);
+        $record = CmsSection::query()->where('key', $section)->first();
+
+        return view('admin.content.publications', compact('section', 'config', 'data', 'items', 'record'));
+    }
+
+    /**
+     * Show the form for creating a publication.
+     */
+    public function createPublication(Request $request): View
+    {
+        $section = 'news.publications';
+        $this->sectionConfig($section);
+
+        $data = CmsSection::content($section);
+        $items = CmsSection::publicationItems($data);
+        $type = $request->query('type') === 'artikel' ? 'artikel' : 'berita';
+        $item = [
+            'id' => max(array_column($items, 'id') ?: [0]) + 1,
+            'type' => $type,
+            'category' => $type === 'artikel' ? 'Artikel' : 'Berita',
+            'tag' => '',
+            'title' => '',
+            'slug' => '',
+            'subtitle' => '',
+            'excerpt' => '',
+            'date' => now()->translatedFormat('d F Y'),
+            'event_date' => now()->translatedFormat('d F Y'),
+            'location' => '',
+            'topic' => '',
+            'image' => '',
+            'lead' => '',
+            'body' => [],
+            'status' => 'draft',
+        ];
+
+        return view('admin.content.publication-edit', [
+            'section' => $section,
+            'data' => $data,
+            'item' => $item,
+            'isCreating' => true,
+        ]);
+    }
+
+    /**
+     * Store a new publication.
+     */
+    public function storePublication(Request $request): RedirectResponse
+    {
+        $section = 'news.publications';
+        $this->sectionConfig($section);
+
+        $data = CmsSection::content($section);
+        $items = CmsSection::publicationItems($data);
+        $this->validatePublication($request, $items);
+
+        $id = max(array_column($items, 'id') ?: [0]) + 1;
+        $itemData = $this->publicationData($request);
+        $itemData['image'] = $this->bundleImage($request, null, 'item_image') ?? '';
+        $items[] = ['id' => $id] + $itemData;
+        $data['items'] = $items;
+
+        CmsSection::query()->updateOrCreate(['key' => $section], ['data' => $data]);
+
+        return redirect()
+            ->route('admin.content.publication.index')
+            ->with('status', __('Publikasi berhasil ditambahkan.'));
+    }
+
+    /**
+     * Show the form for editing a publication.
+     */
+    public function editPublication(int $item): View
+    {
+        $section = 'news.publications';
+        $this->sectionConfig($section);
+
+        $data = CmsSection::content($section);
+        $current = collect(CmsSection::publicationItems($data))->firstWhere('id', $item);
+        abort_if($current === null, 404);
+
+        return view('admin.content.publication-edit', [
+            'section' => $section,
+            'data' => $data,
+            'item' => $current,
+            'isCreating' => false,
+        ]);
+    }
+
+    /**
+     * Update a publication.
+     */
+    public function updatePublication(Request $request, int $item): RedirectResponse
+    {
+        $section = 'news.publications';
+        $this->sectionConfig($section);
+
+        $data = CmsSection::content($section);
+        $items = CmsSection::publicationItems($data);
+        $index = collect($items)->search(fn (array $row): bool => $row['id'] === $item);
+        abort_if($index === false, 404);
+
+        $this->validatePublication($request, $items, $item);
+
+        $oldImage = $items[$index]['image'] ?? null;
+        $itemData = $this->publicationData($request);
+        $itemData['image'] = $this->bundleImage($request, $oldImage, 'item_image') ?? '';
+        $items[$index] = ['id' => $item] + $itemData;
+        $data['items'] = $items;
+
+        CmsSection::query()->updateOrCreate(['key' => $section], ['data' => $data]);
+
+        return redirect()
+            ->route('admin.content.publication.index')
+            ->with('status', __('Publikasi berhasil diperbarui.'));
+    }
+
+    /**
+     * Delete a publication.
+     */
+    public function deletePublication(int $item): RedirectResponse
+    {
+        $section = 'news.publications';
+        $this->sectionConfig($section);
+
+        $data = CmsSection::content($section);
+        $items = CmsSection::publicationItems($data);
+        $current = collect($items)->firstWhere('id', $item);
+        abort_if($current === null, 404);
+
+        if (is_string($current['image'] ?? null) && str_starts_with($current['image'], 'storage/cms/')) {
+            Storage::disk('public')->delete(str_replace('storage/', '', $current['image']));
+        }
+
+        $data['items'] = array_values(array_filter($items, fn (array $row): bool => $row['id'] !== $item));
+
+        CmsSection::query()->updateOrCreate(['key' => $section], ['data' => $data]);
+
+        return redirect()
+            ->route('admin.content.publication.index')
+            ->with('status', __('Publikasi berhasil dihapus.'));
+    }
+
+    /**
+     * Validate publication data.
+     *
+     * @param  list<array<string, mixed>>  $items
+     */
+    private function validatePublication(Request $request, array $items, ?int $ignoreId = null): void
+    {
+        $request->validate([
+            'item.type' => ['required', Rule::in(['berita', 'artikel'])],
+            'item.title' => ['required', 'string', 'max:200'],
+            'item.slug' => ['required', 'string', 'max:200', 'regex:/^[a-z0-9]+(?:-[a-z0-9]+)*$/'],
+            'item.tag' => ['nullable', 'string', 'max:80'],
+            'item.subtitle' => ['nullable', 'string', 'max:500'],
+            'item.excerpt' => ['nullable', 'string', 'max:500'],
+            'item.date' => ['required', 'string', 'max:60'],
+            'item.event_date' => ['nullable', 'string', 'max:60'],
+            'item.location' => ['nullable', 'string', 'max:160'],
+            'item.topic' => ['nullable', 'string', 'max:120'],
+            'item.lead' => ['nullable', 'string', 'max:500'],
+            'item.body' => ['nullable', 'string', 'max:20000'],
+            'item.status' => ['required', Rule::in(['published', 'draft'])],
+            'item_image' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:4096'],
+        ], [], [
+            'item.type' => 'Tipe publikasi',
+            'item.title' => 'Judul publikasi',
+            'item.slug' => 'Slug publikasi',
+            'item.tag' => 'Tag publikasi',
+            'item.subtitle' => 'Subjudul publikasi',
+            'item.excerpt' => 'Ringkasan publikasi',
+            'item.date' => 'Tanggal publikasi',
+            'item.event_date' => 'Tanggal kegiatan',
+            'item.location' => 'Lokasi',
+            'item.topic' => 'Topik',
+            'item.lead' => 'Paragraf pembuka',
+            'item.body' => 'Isi publikasi',
+            'item.status' => 'Status publikasi',
+            'item_image' => 'Gambar sampul',
+        ]);
+
+        $slug = (string) $request->input('item.slug');
+        $duplicate = collect($items)->contains(fn (array $row): bool => $row['slug'] === $slug && $row['id'] !== $ignoreId);
+
+        if ($duplicate) {
+            throw ValidationException::withMessages(['item.slug' => __('Slug sudah dipakai publikasi lain.')]);
+        }
+    }
+
+    /**
+     * Get publication data from the request.
+     *
+     * @return array<string, mixed>
+     */
+    private function publicationData(Request $request): array
+    {
+        $body = preg_split('/\r\n\r\n|\n\n|\r\r/', trim((string) $request->input('item.body', ''))) ?: [];
+
+        return [
+            'type' => (string) $request->input('item.type'),
+            'category' => $request->input('item.type') === 'artikel' ? 'Artikel' : 'Berita',
+            'tag' => (string) $request->input('item.tag', ''),
+            'title' => (string) $request->input('item.title'),
+            'slug' => (string) $request->input('item.slug'),
+            'subtitle' => (string) $request->input('item.subtitle', ''),
+            'excerpt' => (string) $request->input('item.excerpt', ''),
+            'date' => (string) $request->input('item.date'),
+            'event_date' => (string) $request->input('item.event_date', ''),
+            'location' => (string) $request->input('item.location', ''),
+            'topic' => (string) $request->input('item.topic', ''),
+            'lead' => (string) $request->input('item.lead', ''),
+            'body' => collect($body)->map(fn (string $paragraph): string => trim($paragraph))->filter()->values()->all(),
+            'status' => (string) $request->input('item.status'),
+        ];
+    }
+
+    /**
+     * List services used by the Our Services segment.
+     */
+    public function serviceIndex(): View
+    {
+        $section = 'products.services';
+        $config = $this->sectionConfig($section);
+
+        $data = CmsSection::content($section);
+        $items = CmsSection::serviceItems($data);
+        $record = CmsSection::query()->where('key', $section)->first();
+
+        return view('admin.content.services', compact('section', 'config', 'data', 'items', 'record'));
+    }
+
+    /**
+     * Show the form for creating a service.
+     */
+    public function createService(): View
+    {
+        $section = 'products.services';
+        $this->sectionConfig($section);
+
+        $data = CmsSection::content($section);
+        $items = CmsSection::serviceItems($data);
+        $item = [
+            'id' => max(array_column($items, 'id') ?: [0]) + 1,
+            'badge' => 'Layanan ISS',
+            'eyebrow' => 'INTERSKALA',
+            'name' => '',
+            'description' => '',
+            'image' => '',
+            'url' => '/#kontak',
+            'status' => 'draft',
+        ];
+
+        return view('admin.content.service-edit', [
+            'section' => $section,
+            'data' => $data,
+            'item' => $item,
+            'isCreating' => true,
+        ]);
+    }
+
+    /**
+     * Store a new service.
+     */
+    public function storeService(Request $request): RedirectResponse
+    {
+        $section = 'products.services';
+        $this->sectionConfig($section);
+
+        $this->validateService($request);
+
+        $data = CmsSection::content($section);
+        $items = CmsSection::serviceItems($data);
+        $id = max(array_column($items, 'id') ?: [0]) + 1;
+        $itemData = $this->serviceData($request);
+        $itemData['image'] = $this->bundleImage($request, null, 'item_image') ?? '';
+        $items[] = ['id' => $id] + $itemData;
+        $data['items'] = $items;
+
+        CmsSection::query()->updateOrCreate(['key' => $section], ['data' => $data]);
+
+        return redirect()
+            ->route('admin.content.service.index')
+            ->with('status', __('Layanan berhasil ditambahkan.'));
+    }
+
+    /**
+     * Show the form for editing a service.
+     */
+    public function editService(int $item): View
+    {
+        $section = 'products.services';
+        $this->sectionConfig($section);
+
+        $data = CmsSection::content($section);
+        $current = collect(CmsSection::serviceItems($data))->firstWhere('id', $item);
+        abort_if($current === null, 404);
+
+        return view('admin.content.service-edit', [
+            'section' => $section,
+            'data' => $data,
+            'item' => $current,
+            'isCreating' => false,
+        ]);
+    }
+
+    /**
+     * Update a service.
+     */
+    public function updateService(Request $request, int $item): RedirectResponse
+    {
+        $section = 'products.services';
+        $this->sectionConfig($section);
+
+        $this->validateService($request);
+
+        $data = CmsSection::content($section);
+        $items = CmsSection::serviceItems($data);
+        $index = collect($items)->search(fn (array $row): bool => $row['id'] === $item);
+        abort_if($index === false, 404);
+
+        $oldImage = $items[$index]['image'] ?? null;
+        $itemData = $this->serviceData($request);
+        $itemData['image'] = $this->bundleImage($request, $oldImage, 'item_image') ?? '';
+        $items[$index] = ['id' => $item] + $itemData;
+        $data['items'] = $items;
+
+        CmsSection::query()->updateOrCreate(['key' => $section], ['data' => $data]);
+
+        return redirect()
+            ->route('admin.content.service.index')
+            ->with('status', __('Layanan berhasil diperbarui.'));
+    }
+
+    /**
+     * Delete a service.
+     */
+    public function deleteService(int $item): RedirectResponse
+    {
+        $section = 'products.services';
+        $this->sectionConfig($section);
+
+        $data = CmsSection::content($section);
+        $items = CmsSection::serviceItems($data);
+        $current = collect($items)->firstWhere('id', $item);
+        abort_if($current === null, 404);
+
+        if (is_string($current['image'] ?? null) && str_starts_with($current['image'], 'storage/cms/')) {
+            Storage::disk('public')->delete(str_replace('storage/', '', $current['image']));
+        }
+
+        $data['items'] = array_values(array_filter($items, fn (array $row): bool => $row['id'] !== $item));
+
+        CmsSection::query()->updateOrCreate(['key' => $section], ['data' => $data]);
+
+        return redirect()
+            ->route('admin.content.service.index')
+            ->with('status', __('Layanan berhasil dihapus.'));
+    }
+
+    /**
+     * Move a service up or down.
+     */
+    public function moveService(int $item, string $direction): RedirectResponse
+    {
+        $section = 'products.services';
+        $this->sectionConfig($section);
+
+        $data = CmsSection::content($section);
+        $items = CmsSection::serviceItems($data);
+        $index = collect($items)->search(fn (array $row): bool => $row['id'] === $item);
+        abort_if($index === false, 404);
+
+        $target = $direction === 'up' ? $index - 1 : $index + 1;
+
+        if (isset($items[$target])) {
+            [$items[$index], $items[$target]] = [$items[$target], $items[$index]];
+            $data['items'] = array_values($items);
+            CmsSection::query()->updateOrCreate(['key' => $section], ['data' => $data]);
+        }
+
+        return redirect()
+            ->route('admin.content.service.index')
+            ->with('status', __('Urutan layanan berhasil diperbarui.'));
+    }
+
+    /**
+     * Validate service item fields.
+     */
+    private function validateService(Request $request): void
+    {
+        $request->validate([
+            'item.name' => ['required', 'string', 'max:120'],
+            'item.badge' => ['nullable', 'string', 'max:80'],
+            'item.eyebrow' => ['nullable', 'string', 'max:80'],
+            'item.description' => ['nullable', 'string', 'max:500'],
+            'item.url' => ['nullable', 'string', 'max:255'],
+            'item.status' => ['required', Rule::in(['published', 'draft'])],
+            'item_image' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:4096'],
+        ], [], [
+            'item.name' => 'Nama layanan',
+            'item.badge' => 'Badge layanan',
+            'item.eyebrow' => 'Kategori layanan',
+            'item.description' => 'Deskripsi layanan',
+            'item.url' => 'URL layanan',
+            'item.status' => 'Status layanan',
+            'item_image' => 'Gambar layanan',
+        ]);
+    }
+
+    /**
+     * Get service data from the request.
+     *
+     * @return array<string, string>
+     */
+    private function serviceData(Request $request): array
+    {
+        return [
+            'badge' => (string) $request->input('item.badge', 'Layanan ISS'),
+            'eyebrow' => (string) $request->input('item.eyebrow', 'INTERSKALA'),
+            'name' => (string) $request->input('item.name'),
+            'description' => (string) $request->input('item.description', ''),
+            'url' => (string) $request->input('item.url', '/#kontak'),
+            'status' => (string) $request->input('item.status'),
+        ];
+    }
+
+    /**
+     * List product categories used by the Our Products segment.
+     */
+    public function productCategoryIndex(): View
+    {
+        $section = 'products.categories';
+        $config = $this->sectionConfig($section);
+
+        $data = CmsSection::content($section);
+        $items = CmsSection::productCategories($data);
+        $record = CmsSection::query()->where('key', $section)->first();
+        $counts = collect(config('products.details', []))->countBy('category');
+
+        return view('admin.content.product-categories', compact('section', 'config', 'data', 'items', 'record', 'counts'));
+    }
+
+    /**
+     * Show the form for creating a product category.
+     */
+    public function createProductCategory(): View
+    {
+        $section = 'products.categories';
+        $this->sectionConfig($section);
+
+        $data = CmsSection::content($section);
+        $items = CmsSection::productCategories($data);
+        $item = [
+            'id' => max(array_column($items, 'id') ?: [0]) + 1,
+            'name' => '',
+            'slug' => '',
+            'description' => '',
+            'icon' => 'grid',
+            'status' => 'draft',
+        ];
+
+        return view('admin.content.product-category-edit', [
+            'section' => $section,
+            'data' => $data,
+            'item' => $item,
+            'isCreating' => true,
+        ]);
+    }
+
+    /**
+     * Store a new product category.
+     */
+    public function storeProductCategory(Request $request): RedirectResponse
+    {
+        $section = 'products.categories';
+        $this->sectionConfig($section);
+
+        $data = CmsSection::content($section);
+        $items = CmsSection::productCategories($data);
+        $this->validateProductCategory($request, $items);
+
+        $id = max(array_column($items, 'id') ?: [0]) + 1;
+        $items[] = ['id' => $id] + $this->productCategoryData($request);
+        $data['items'] = $items;
+
+        CmsSection::query()->updateOrCreate(['key' => $section], ['data' => $data]);
+
+        return redirect()
+            ->route('admin.content.product-category.index')
+            ->with('status', __('Kategori produk berhasil ditambahkan.'));
+    }
+
+    /**
+     * Show the form for editing a product category.
+     */
+    public function editProductCategory(int $card): View
+    {
+        $section = 'products.categories';
+        $this->sectionConfig($section);
+
+        $data = CmsSection::content($section);
+        $current = collect(CmsSection::productCategories($data))->firstWhere('id', $card);
+        abort_if($current === null, 404);
+
+        return view('admin.content.product-category-edit', [
+            'section' => $section,
+            'data' => $data,
+            'item' => $current,
+            'isCreating' => false,
+        ]);
+    }
+
+    /**
+     * Update a product category.
+     */
+    public function updateProductCategory(Request $request, int $card): RedirectResponse
+    {
+        $section = 'products.categories';
+        $this->sectionConfig($section);
+
+        $data = CmsSection::content($section);
+        $items = CmsSection::productCategories($data);
+        $index = collect($items)->search(fn (array $row): bool => $row['id'] === $card);
+        abort_if($index === false, 404);
+
+        $this->validateProductCategory($request, $items, $card);
+
+        $items[$index] = ['id' => $card] + $this->productCategoryData($request);
+        $data['items'] = $items;
+
+        CmsSection::query()->updateOrCreate(['key' => $section], ['data' => $data]);
+
+        return redirect()
+            ->route('admin.content.product-category.index')
+            ->with('status', __('Kategori produk berhasil diperbarui.'));
+    }
+
+    /**
+     * Delete a product category.
+     */
+    public function deleteProductCategory(int $card): RedirectResponse
+    {
+        $section = 'products.categories';
+        $this->sectionConfig($section);
+
+        $data = CmsSection::content($section);
+        $items = CmsSection::productCategories($data);
+        $filtered = array_values(array_filter($items, fn (array $row): bool => $row['id'] !== $card));
+        abort_if(count($filtered) === count($items), 404);
+
+        $data['items'] = $filtered;
+        CmsSection::query()->updateOrCreate(['key' => $section], ['data' => $data]);
+
+        return redirect()
+            ->route('admin.content.product-category.index')
+            ->with('status', __('Kategori produk berhasil dihapus.'));
+    }
+
+    /**
+     * Move a product category up or down.
+     */
+    public function moveProductCategory(int $card, string $direction): RedirectResponse
+    {
+        $section = 'products.categories';
+        $this->sectionConfig($section);
+
+        $data = CmsSection::content($section);
+        $items = CmsSection::productCategories($data);
+        $index = collect($items)->search(fn (array $row): bool => $row['id'] === $card);
+        abort_if($index === false, 404);
+
+        $target = $direction === 'up' ? $index - 1 : $index + 1;
+
+        if (isset($items[$target])) {
+            [$items[$index], $items[$target]] = [$items[$target], $items[$index]];
+            $data['items'] = array_values($items);
+            CmsSection::query()->updateOrCreate(['key' => $section], ['data' => $data]);
+        }
+
+        return redirect()
+            ->route('admin.content.product-category.index')
+            ->with('status', __('Urutan kategori berhasil diperbarui.'));
+    }
+
+    /**
+     * Validate product category data.
+     *
+     * @param  list<array<string, mixed>>  $items
+     */
+    private function validateProductCategory(Request $request, array $items, ?int $ignoreId = null): void
+    {
+        $request->validate([
+            'item.name' => ['required', 'string', 'max:80'],
+            'item.slug' => ['required', 'string', 'max:80', 'regex:/^[a-z0-9]+(?:-[a-z0-9]+)*$/'],
+            'item.description' => ['nullable', 'string', 'max:200'],
+            'item.status' => ['required', Rule::in(['published', 'draft'])],
+        ], [], [
+            'item.name' => 'Nama kategori',
+            'item.slug' => 'Slug kategori',
+            'item.description' => 'Deskripsi kategori',
+            'item.status' => 'Status kategori',
+        ]);
+
+        $slug = (string) $request->input('item.slug');
+        $duplicate = collect($items)->contains(fn (array $row): bool => $row['slug'] === $slug && $row['id'] !== $ignoreId);
+
+        if ($duplicate) {
+            throw ValidationException::withMessages(['item.slug' => __('Slug sudah dipakai kategori lain.')]);
+        }
+    }
+
+    /**
+     * Get product category data from the request.
+     *
+     * @return array<string, string>
+     */
+    private function productCategoryData(Request $request): array
+    {
+        return [
+            'name' => (string) $request->input('item.name'),
+            'slug' => (string) $request->input('item.slug'),
+            'description' => (string) $request->input('item.description', ''),
+            'icon' => 'grid',
+            'status' => (string) $request->input('item.status'),
+        ];
+    }
+
+    /**
+     * Show the form for creating a bundle item.
+     */
+    public function createBundle(): View
+    {
+        $section = 'products.bundles';
+        $this->sectionConfig($section);
+
+        $data = CmsSection::content($section);
+        $items = CmsSection::bundleItems($data);
+        $item = [
+            'id' => max(array_column($items, 'id') ?: [0]) + 1,
+            'label' => '',
+            'description' => '',
+            'image' => '',
+            'image_alt' => '',
+            'url' => '#catalog',
+            'category' => 'Hemodialisa',
+            'badge' => 'Solusi Hemodialisis',
+            'brand' => 'MKCELLS',
+            'detail_image' => '',
+            'overview_title' => 'Ringkasan Paket',
+            'overview_text' => '',
+            'features' => '',
+            'status' => 'draft',
+        ];
+        $isCreating = true;
+
+        return view('admin.content.bundle-edit', compact('section', 'data', 'item', 'isCreating'));
+    }
+
+    /**
+     * Store a new bundle item.
+     */
+    public function storeBundle(Request $request): RedirectResponse
+    {
+        $section = 'products.bundles';
+        $config = $this->sectionConfig($section);
+
+        $this->validateBundle($request, $config);
+
+        $data = CmsSection::content($section);
+        $this->applySectionFields($request, $config, $data);
+        $items = CmsSection::bundleItems($data);
+        $id = max(array_column($items, 'id') ?: [0]) + 1;
+        $itemData = $this->bundleItemData($request) + $this->bundleDetailData($request);
+        $itemData['image'] = $this->bundleImage($request, null) ?? '';
+        $itemData['detail_image'] = $this->bundleImage($request, null, 'item_detail_image') ?? '';
+        $itemData['detail_logo'] = $this->bundleImage($request, null, 'detail_logo') ?? '';
+        $items[] = ['id' => $id] + $itemData;
+        $data['items'] = $items;
+
+        CmsSection::query()->updateOrCreate(['key' => $section], ['data' => $data]);
+
+        return redirect()
+            ->route('admin.content.edit', ['section' => $section])
+            ->with('status', __('Bundling berhasil ditambahkan.'));
+    }
+
+    /**
+     * Show the form for editing a bundle item.
+     */
+    public function editBundle(int $item): View
+    {
+        $section = 'products.bundles';
+        $this->sectionConfig($section);
+
+        $data = CmsSection::content($section);
+        $current = collect(CmsSection::bundleItems($data))->firstWhere('id', $item);
+        abort_if($current === null, 404);
+
+        return view('admin.content.bundle-edit', [
+            'section' => $section,
+            'data' => $data,
+            'item' => $current,
+            'isCreating' => false,
+        ]);
+    }
+
+    /**
+     * List bundle items whose detail pages can be edited.
+     */
+    public function bundleDetails(): View
+    {
+        $section = 'products.bundles';
+        $config = $this->sectionConfig($section);
+
+        $data = CmsSection::content($section);
+        $items = CmsSection::bundleItems($data);
+        $record = CmsSection::query()->where('key', $section)->first();
+
+        return view('admin.content.bundles-detail', compact('section', 'config', 'data', 'items', 'record'));
+    }
+
+    /**
+     * Show the detail page editor for a bundle item.
+     */
+    public function editBundleDetail(int $item): View
+    {
+        $section = 'products.bundles';
+        $config = $this->sectionConfig($section);
+
+        $data = CmsSection::content($section);
+        $current = collect(CmsSection::bundleItems($data))->firstWhere('id', $item);
+        abort_if($current === null, 404);
+
+        return view('admin.content.bundle-detail-edit', [
+            'section' => $section,
+            'config' => $config,
+            'data' => $data,
+            'item' => $current,
+        ]);
+    }
+
+    /**
+     * Update the detail page content of a bundle item.
+     */
+    public function updateBundleDetail(Request $request, int $item): RedirectResponse
+    {
+        $section = 'products.bundles';
+        $this->sectionConfig($section);
+
+        $this->validateBundleDetail($request);
+
+        $data = CmsSection::content($section);
+        $items = CmsSection::bundleItems($data);
+        $index = collect($items)->search(fn (array $row): bool => $row['id'] === $item);
+        abort_if($index === false, 404);
+
+        $oldDetailImage = $items[$index]['detail_image'] ?? null;
+        $oldDetailLogo = $items[$index]['detail_logo'] ?? null;
+        $itemData = $this->bundleDetailData($request);
+        $itemData['detail_image'] = $this->bundleImage($request, $oldDetailImage, 'item_detail_image') ?? '';
+        $itemData['detail_logo'] = $this->bundleImage($request, $oldDetailLogo, 'detail_logo') ?? '';
+        $items[$index] = $itemData + $items[$index];
+        $items[$index]['id'] = $item;
+        $data['items'] = $items;
+
+        CmsSection::query()->updateOrCreate(['key' => $section], ['data' => $data]);
+
+        return redirect()
+            ->route('admin.content.bundle.detail.edit', ['item' => $item])
+            ->with('status', __('Detail bundling berhasil diperbarui.'));
+    }
+
+    /**
+     * Validate bundle detail page fields.
+     */
+    private function validateBundleDetail(Request $request): void
+    {
+        $request->validate([
+            'item.category' => ['nullable', 'string', 'max:80'],
+            'item.badge' => ['nullable', 'string', 'max:120'],
+            'item.brand' => ['nullable', 'string', 'max:80'],
+            'item.detail_title' => ['nullable', 'string', 'max:160'],
+            'item.detail_description' => ['nullable', 'string', 'max:1000'],
+            'item.related_products' => ['nullable', 'string', 'max:255'],
+            'item.product_image_label' => ['nullable', 'string', 'max:80'],
+            'item.primary_button_label' => ['nullable', 'string', 'max:80'],
+            'item.primary_button_url' => ['nullable', 'string', 'max:255'],
+            'item.secondary_button_label' => ['nullable', 'string', 'max:80'],
+            'item.secondary_button_url' => ['nullable', 'string', 'max:255'],
+            'item.overview_title' => ['nullable', 'string', 'max:160'],
+            'item.overview_text' => ['nullable', 'string', 'max:1000'],
+            'item.overview_note' => ['nullable', 'string', 'max:500'],
+            'item.compare_eyebrow' => ['nullable', 'string', 'max:80'],
+            'item.compare_title' => ['nullable', 'string', 'max:160'],
+            'item.compare_text' => ['nullable', 'string', 'max:1000'],
+            'item.compare_button_label' => ['nullable', 'string', 'max:80'],
+            'item.compare_button_url' => ['nullable', 'string', 'max:255'],
+            'item.discover_eyebrow' => ['nullable', 'string', 'max:80'],
+            'item.discover_title' => ['nullable', 'string', 'max:160'],
+            'item.discover_link_label' => ['nullable', 'string', 'max:80'],
+            'item.discover_link_url' => ['nullable', 'string', 'max:255'],
+            'item.features' => ['nullable', 'string', 'max:2000'],
+            'item_detail_image' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:4096'],
+            'detail_logo' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:4096'],
+        ], [], [
+            'item.category' => 'Kategori detail',
+            'item.badge' => 'Badge detail',
+            'item.brand' => 'Merek detail',
+            'item.detail_title' => 'Judul detail',
+            'item.detail_description' => 'Deskripsi detail',
+            'item.related_products' => 'Produk terkait',
+            'item.product_image_label' => 'Label gambar produk',
+            'item.primary_button_label' => 'Label tombol utama',
+            'item.primary_button_url' => 'URL tombol utama',
+            'item.secondary_button_label' => 'Label tombol sekunder',
+            'item.secondary_button_url' => 'URL tombol sekunder',
+            'item.overview_title' => 'Judul ringkasan',
+            'item.overview_text' => 'Teks ringkasan',
+            'item.overview_note' => 'Catatan ringkasan',
+            'item.compare_eyebrow' => 'Teks kecil perbandingan',
+            'item.compare_title' => 'Judul perbandingan',
+            'item.compare_text' => 'Teks perbandingan',
+            'item.compare_button_label' => 'Label tombol perbandingan',
+            'item.compare_button_url' => 'URL tombol perbandingan',
+            'item.discover_eyebrow' => 'Teks kecil produk lainnya',
+            'item.discover_title' => 'Judul produk lainnya',
+            'item.discover_link_label' => 'Label tautan produk lainnya',
+            'item.discover_link_url' => 'URL tautan produk lainnya',
+            'item.features' => 'Daftar isi paket',
+            'item_detail_image' => 'Gambar detail bundling',
+            'detail_logo' => 'Logo detail bundling',
+        ]);
+    }
+
+    /**
+     * Update a bundle item.
+     */
+    public function updateBundle(Request $request, int $item): RedirectResponse
+    {
+        $section = 'products.bundles';
+        $config = $this->sectionConfig($section);
+
+        $this->validateBundle($request, $config);
+
+        $data = CmsSection::content($section);
+        $this->applySectionFields($request, $config, $data);
+        $items = CmsSection::bundleItems($data);
+        $index = collect($items)->search(fn (array $row): bool => $row['id'] === $item);
+        abort_if($index === false, 404);
+
+        $oldImage = $items[$index]['image'] ?? null;
+        $itemData = $this->bundleItemData($request);
+        $itemData['image'] = $this->bundleImage($request, $oldImage) ?? '';
+        $items[$index] = ['id' => $item] + $itemData + $items[$index];
+        $data['items'] = $items;
+
+        CmsSection::query()->updateOrCreate(['key' => $section], ['data' => $data]);
+
+        return redirect()
+            ->route('admin.content.edit', ['section' => $section])
+            ->with('status', __('Bundling berhasil diperbarui.'));
+    }
+
+    /**
+     * Delete a bundle item.
+     */
+    public function deleteBundle(int $item): RedirectResponse
+    {
+        $section = 'products.bundles';
+        $this->sectionConfig($section);
+
+        $data = CmsSection::content($section);
+        $items = CmsSection::bundleItems($data);
+        $current = collect($items)->firstWhere('id', $item);
+        abort_if($current === null, 404);
+
+        foreach (['image', 'detail_image', 'detail_logo'] as $imageKey) {
+            if (is_string($current[$imageKey] ?? null) && str_starts_with($current[$imageKey], 'storage/cms/')) {
+                Storage::disk('public')->delete(str_replace('storage/', '', $current[$imageKey]));
+            }
+        }
+
+        $data['items'] = array_values(array_filter($items, fn (array $row): bool => $row['id'] !== $item));
+
+        CmsSection::query()->updateOrCreate(['key' => $section], ['data' => $data]);
+
+        return redirect()
+            ->route('admin.content.edit', ['section' => $section])
+            ->with('status', __('Bundling berhasil dihapus.'));
+    }
+
+    /**
+     * Validate bundle item and section fields.
+     *
+     * @param  array<string, mixed>  $config
+     */
+    private function validateBundle(Request $request, array $config): void
+    {
+        $rules = [
+            'item.label' => ['required', 'string', 'max:120'],
+            'item.description' => ['nullable', 'string', 'max:600'],
+            'item.url' => ['nullable', 'string', 'max:255'],
+            'item.status' => ['required', Rule::in(['published', 'draft'])],
+            'item_image' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:4096'],
+        ];
+        $attributes = [
+            'item.label' => 'Label bundling',
+            'item.description' => 'Deskripsi bundling',
+            'item.url' => 'URL bundling',
+            'item.status' => 'Status bundling',
+            'item_image' => 'Gambar bundling',
+        ];
+
+        foreach ($config['fields'] as $field) {
+            $rules["fields.{$field['name']}"] = $field['rules'] ?? ['nullable', 'string'];
+            $attributes["fields.{$field['name']}"] = $field['label'];
+        }
+
+        $request->validate($rules, [], $attributes);
+    }
+
+    /**
+     * Get bundle item data from the request.
+     *
+     * @return array<string, string>
+     */
+    private function bundleItemData(Request $request): array
+    {
+        return [
+            'label' => (string) $request->input('item.label'),
+            'description' => (string) $request->input('item.description', ''),
+            'url' => (string) $request->input('item.url', ''),
+            'status' => (string) $request->input('item.status'),
+        ];
+    }
+
+    /**
+     * Get bundle detail page data from the request.
+     *
+     * @return array<string, string>
+     */
+    private function bundleDetailData(Request $request): array
+    {
+        return [
+            'category' => (string) $request->input('item.category', 'Hemodialisa'),
+            'badge' => (string) $request->input('item.badge', 'Solusi Hemodialisis'),
+            'brand' => (string) $request->input('item.brand', 'MKCELLS'),
+            'detail_title' => (string) $request->input('item.detail_title', ''),
+            'detail_description' => (string) $request->input('item.detail_description', ''),
+            'related_products' => (string) $request->input('item.related_products', 'MK-HD2, MK-HD1, MK-HDF'),
+            'product_image_label' => (string) $request->input('item.product_image_label', 'Product Image'),
+            'primary_button_label' => (string) $request->input('item.primary_button_label', 'Lihat produk'),
+            'primary_button_url' => (string) $request->input('item.primary_button_url', '/produk/mk-hd2'),
+            'secondary_button_label' => (string) $request->input('item.secondary_button_label', 'Contact Sales'),
+            'secondary_button_url' => (string) $request->input('item.secondary_button_url', 'https://wa.me/6281113910912'),
+            'overview_title' => (string) $request->input('item.overview_title', 'Ringkasan Paket'),
+            'overview_text' => (string) $request->input('item.overview_text', ''),
+            'overview_note' => (string) $request->input('item.overview_note', ''),
+            'compare_eyebrow' => (string) $request->input('item.compare_eyebrow', 'Perbandingan Produk'),
+            'compare_title' => (string) $request->input('item.compare_title', 'Masih Mencari Produk yang Paling Sesuai?'),
+            'compare_text' => (string) $request->input('item.compare_text', ''),
+            'compare_button_label' => (string) $request->input('item.compare_button_label', 'Bandingkan Produk'),
+            'compare_button_url' => (string) $request->input('item.compare_button_url', '/produk#product-comparison'),
+            'discover_eyebrow' => (string) $request->input('item.discover_eyebrow', 'Produk Lainnya'),
+            'discover_title' => (string) $request->input('item.discover_title', 'Produk Hemodialisis Lainnya'),
+            'discover_link_label' => (string) $request->input('item.discover_link_label', 'Jelajahi Semua Produk'),
+            'discover_link_url' => (string) $request->input('item.discover_link_url', '/produk#catalog'),
+            'features' => (string) $request->input('item.features', ''),
+        ];
+    }
+
+    /**
+     * Store a replacement bundle image and remove the old upload.
+     */
+    private function bundleImage(Request $request, ?string $oldPath, string $input = 'item_image'): ?string
+    {
+        $file = $request->file($input);
+
+        if ($file === null) {
+            return $oldPath;
+        }
+
+        $storedPath = $file->store('cms', 'public');
+
+        if (is_string($oldPath) && str_starts_with($oldPath, 'storage/cms/')) {
+            Storage::disk('public')->delete(str_replace('storage/', '', $oldPath));
+        }
+
+        return 'storage/'.$storedPath;
+    }
+
+    /**
+     * Show the editor for one configured hero slide.
+     */
+    public function createSlide(string $section): View
+    {
+        $this->sectionConfig($section);
+        abort_unless($section === 'home.hero', 404);
+
+        $data = CmsSection::content($section);
+        $slides = CmsSection::heroSlides($data);
+        $slide = max(array_column($slides, 'id') ?: [0]) + 1;
+        $currentSlide = ['image' => '', 'alt' => '', 'position' => 'center', 'status' => 'draft'];
+        $isCreating = true;
+
+        return view('admin.content.slide-edit', compact('section', 'slide', 'data', 'currentSlide', 'isCreating'));
+    }
+
+    /**
+     * Store one new hero slide.
+     */
+    public function storeSlide(Request $request, string $section): RedirectResponse
+    {
+        $config = $this->sectionConfig($section);
+        abort_unless($section === 'home.hero', 404);
+
+        $status = $request->input('fields.status', 'draft');
+        $imageRules = ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:4096'];
+
+        if ($status === 'published') {
+            $imageRules[0] = 'required';
+        }
+
+        $rules = [
+            'fields.alt' => ['nullable', 'string', 'max:160'],
+            'fields.position' => ['nullable', 'string', 'max:40'],
+            'fields.status' => ['required', 'in:draft,published'],
+            'images.image' => $imageRules,
+        ];
+        $mainFields = collect($config['fields'])->reject(fn (array $field): bool => str_starts_with($field['name'], 'slide_'));
+
+        foreach ($mainFields as $field) {
+            $rules["fields.{$field['name']}"] = $field['rules'] ?? ['nullable', 'string'];
+        }
+
+        $request->validate($rules);
+
+        $data = CmsSection::content($section);
+        $slides = CmsSection::heroSlides($data);
+        $slide = max(array_column($slides, 'id') ?: [0]) + 1;
+        $image = $request->hasFile('images.image') ? 'storage/'.$request->file('images.image')->store('cms', 'public') : '';
+        $content = [];
+
+        foreach ($mainFields as $field) {
+            $content[$field['name']] = $request->input("fields.{$field['name']}", '');
+
+            if ($status === 'published') {
+                $data[$field['name']] = $content[$field['name']];
+            }
+        }
+
+        $slides[] = [
+            'id' => $slide,
+            'image' => $image,
+            'alt' => $request->input('fields.alt', ''),
+            'position' => $request->input('fields.position', 'center') ?: 'center',
+            'status' => $status,
+            'content' => $content,
+        ];
+        $data['slides'] = $slides;
+
+        CmsSection::query()->updateOrCreate(['key' => $section], ['data' => $data]);
+
+        return redirect()
+            ->route('admin.content.edit', ['section' => $section])
+            ->with('status', __('Slide :slide berhasil ditambahkan.', ['slide' => $slide]));
+    }
+
+    /**
+     * Show the editor for one configured hero slide.
+     */
+    public function editSlide(string $section, int $slide): View
+    {
+        $this->sectionConfig($section);
+        abort_unless($section === 'home.hero', 404);
+
+        $data = CmsSection::content($section);
+        $currentSlide = collect(CmsSection::heroSlides($data))->firstWhere('id', $slide);
+        abort_if($currentSlide === null, 404);
+        $data = array_replace($data, $currentSlide['content'] ?? []);
+
+        $isCreating = false;
+
+        return view('admin.content.slide-edit', compact('section', 'slide', 'data', 'currentSlide', 'isCreating'));
+    }
+
+    /**
+     * Update one configured hero slide.
+     */
+    public function updateSlide(Request $request, string $section, int $slide): RedirectResponse
+    {
+        $config = $this->sectionConfig($section);
+        abort_unless($section === 'home.hero', 404);
+
+        $data = CmsSection::content($section);
+        $slides = CmsSection::heroSlides($data);
+        $slideIndex = collect($slides)->search(fn (array $item): bool => $item['id'] === $slide);
+        abort_if($slideIndex === false, 404);
+
+        $currentSlide = $slides[$slideIndex];
+        $status = $request->input('fields.status', 'draft');
+        $imageRules = ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:4096'];
+
+        if ($status === 'published' && empty($currentSlide['image'])) {
+            $imageRules[0] = 'required';
+        }
+
+        $mainFields = collect($config['fields'])->reject(fn (array $field): bool => str_starts_with($field['name'], 'slide_'));
+        $rules = [
+            'fields.alt' => ['nullable', 'string', 'max:160'],
+            'fields.position' => ['nullable', 'string', 'max:40'],
+            'fields.status' => ['required', 'in:draft,published'],
+            'images.image' => $imageRules,
+        ];
+
+        foreach ($mainFields as $field) {
+            $rules["fields.{$field['name']}"] = $field['rules'] ?? ['nullable', 'string'];
+        }
+
+        $request->validate($rules);
+
+        $oldPath = $currentSlide['image'] ?? null;
+
+        $content = $currentSlide['content'] ?? [];
+
+        foreach ($mainFields as $field) {
+            $content[$field['name']] = $request->input("fields.{$field['name']}", '');
+
+            if ($status === 'published') {
+                $data[$field['name']] = $content[$field['name']];
+            }
+        }
+
+        $currentSlide['alt'] = $request->input('fields.alt', '');
+        $currentSlide['position'] = $request->input('fields.position', 'center') ?: 'center';
+        $currentSlide['status'] = $status;
+        $currentSlide['content'] = $content;
+
+        if ($request->hasFile('images.image')) {
+            $currentSlide['image'] = 'storage/'.$request->file('images.image')->store('cms', 'public');
+        }
+
+        $slides[$slideIndex] = $currentSlide;
+        $data['slides'] = array_values($slides);
+
+        CmsSection::query()->updateOrCreate(
+            ['key' => $section],
+            ['data' => $data],
+        );
+
+        if ($request->hasFile('images.image') && is_string($oldPath) && str_starts_with($oldPath, 'storage/cms/')) {
+            Storage::disk('public')->delete(str_replace('storage/', '', $oldPath));
+        }
+
+        return redirect()
+            ->route('admin.content.edit', ['section' => $section])
+            ->with('status', __('Slide :slide berhasil disimpan.', ['slide' => $slide]));
+    }
+
+    /**
+     * Remove one hero slide from the landing page.
+     */
+    public function deleteSlide(string $section, int $slide): RedirectResponse
+    {
+        $this->sectionConfig($section);
+        abort_unless($section === 'home.hero', 404);
+
+        $data = CmsSection::content($section);
+        $slides = CmsSection::heroSlides($data);
+        $currentSlide = collect($slides)->firstWhere('id', $slide);
+        abort_if($currentSlide === null, 404);
+        $data['slides'] = array_values(array_filter($slides, fn (array $item): bool => $item['id'] !== $slide));
+
+        CmsSection::query()->updateOrCreate(
+            ['key' => $section],
+            ['data' => $data],
+        );
+
+        if (is_string($currentSlide['image'] ?? null) && str_starts_with($currentSlide['image'], 'storage/cms/')) {
+            Storage::disk('public')->delete(str_replace('storage/', '', $currentSlide['image']));
+        }
+
+        return redirect()
+            ->route('admin.content.edit', ['section' => $section])
+            ->with('status', __('Slide :slide dihapus dari beranda.', ['slide' => $slide]));
+    }
+
+    /**
+     * Update a landing page section.
+     */
+    public function update(Request $request, string $section): RedirectResponse
+    {
+        $config = $this->sectionConfig($section);
+
+        if ($section === 'home.distribution') {
+            return $this->updateDistribution($request, $section, $config);
+        }
+
+        $fields = $config['fields'] ?? [];
+
+        $rules = [];
+        $attributes = [];
+
+        foreach ($fields as $field) {
+            $key = $field['type'] === 'image' ? "images.{$field['name']}" : "fields.{$field['name']}";
+            $rules[$key] = $field['rules'] ?? ['nullable', 'string'];
+            $attributes[$key] = $field['label'];
+        }
+
+        $request->validate($rules, [], $attributes);
+
+        $data = CmsSection::content($section);
+
+        foreach ($fields as $field) {
+            $name = $field['name'];
+
+            if ($field['type'] === 'image') {
+                $file = $request->file("images.{$name}");
+
+                if ($file === null) {
+                    continue;
+                }
+
+                $oldPath = $data[$name] ?? null;
+                $storedPath = $file->store('cms', 'public');
+
+                if (is_string($oldPath) && str_starts_with($oldPath, 'storage/cms/')) {
+                    Storage::disk('public')->delete(str_replace('storage/', '', $oldPath));
+                }
+
+                $data[$name] = 'storage/'.$storedPath;
+
+                continue;
+            }
+
+            if (! $request->exists("fields.{$name}")) {
+                continue;
+            }
+
+            $data[$name] = $request->input("fields.{$name}", '');
+        }
+
+        CmsSection::query()->updateOrCreate(
+            ['key' => $section],
+            ['data' => $data],
+        );
+
+        return redirect()
+            ->route('admin.content.edit', ['section' => $section])
+            ->with('status', __('Konten berhasil disimpan.'));
+    }
+
+    /**
+     * Update the distribution section, including its map points.
+     *
+     * @param  array<string, mixed>  $config
+     */
+    private function updateDistribution(Request $request, string $section, array $config): RedirectResponse
+    {
+        $fields = $config['fields'] ?? [];
+
+        $rules = [];
+        $attributes = [];
+
+        foreach ($fields as $field) {
+            $key = $field['type'] === 'image' ? "images.{$field['name']}" : "fields.{$field['name']}";
+            $rules[$key] = $field['rules'] ?? ['nullable', 'string'];
+            $attributes[$key] = $field['label'];
+        }
+
+        $rules['points'] = ['required', 'array', 'min:1'];
+        $rules['points.*.name'] = ['required', 'string', 'max:60'];
+        $rules['points.*.count'] = ['required', 'integer', 'min:0', 'max:100000'];
+        $rules['points.*.left'] = ['required', 'numeric', 'min:0', 'max:100'];
+        $rules['points.*.top'] = ['required', 'numeric', 'min:0', 'max:100'];
+        $rules['points.*.active'] = ['nullable', 'boolean'];
+
+        $request->validate($rules, [], $attributes);
+
+        $data = CmsSection::content($section);
+
+        foreach ($fields as $field) {
+            $name = $field['name'];
+
+            if ($field['type'] === 'image') {
+                $file = $request->file("images.{$name}");
+
+                if ($file === null) {
+                    continue;
+                }
+
+                $oldPath = $data[$name] ?? null;
+                $storedPath = $file->store('cms', 'public');
+
+                if (is_string($oldPath) && str_starts_with($oldPath, 'storage/cms/')) {
+                    Storage::disk('public')->delete(str_replace('storage/', '', $oldPath));
+                }
+
+                $data[$name] = 'storage/'.$storedPath;
+
+                continue;
+            }
+
+            if (! $request->exists("fields.{$name}")) {
+                continue;
+            }
+
+            $data[$name] = $request->input("fields.{$name}", '');
+        }
+
+        $usedSlugs = [];
+        $points = collect($request->input('points', []))
+            ->values()
+            ->map(function (array $point, int $index) use (&$usedSlugs): array {
+                $baseSlug = Str::slug($point['name']) ?: 'city-'.$index;
+                $slug = $baseSlug;
+                $suffix = 2;
+
+                while (in_array($slug, $usedSlugs, true)) {
+                    $slug = $baseSlug.'-'.$suffix++;
+                }
+
+                $usedSlugs[] = $slug;
+
+                return [
+                    'slug' => $slug,
+                    'name' => $point['name'],
+                    'count' => (int) $point['count'],
+                    'left' => (float) $point['left'],
+                    'top' => (float) $point['top'],
+                    'active' => ! empty($point['active']),
+                ];
+            })
+            ->all();
+
+        $activeIndex = collect($points)->search(fn (array $point): bool => $point['active']);
+        $activeIndex = $activeIndex === false ? 0 : $activeIndex;
+
+        $data['points'] = array_map(
+            fn (array $point, int $index): array => [...$point, 'active' => $index === $activeIndex],
+            $points,
+            array_keys($points),
+        );
+
+        CmsSection::query()->updateOrCreate(
+            ['key' => $section],
+            ['data' => $data],
+        );
+
+        return redirect()
+            ->route('admin.content.edit', ['section' => $section])
+            ->with('status', __('Konten Jangkauan Kami berhasil disimpan.'));
+    }
+
+    /**
+     * Resolve a section configuration or abort.
+     *
+     * @return array<string, mixed>
+     */
+    private function sectionConfig(string $section): array
+    {
+        $config = config('cms.sections', [])[$section] ?? null;
+
+        abort_if($config === null, 404);
+
+        return $config;
+    }
+}

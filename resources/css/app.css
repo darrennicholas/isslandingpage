@@ -1,0 +1,268 @@
+@import 'tailwindcss';
+
+@source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
+@source '../../storage/framework/views/*.php';
+@source '../views/**/*.blade.php';
+
+@theme {
+    --font-sans: 'Plus Jakarta Sans', 'Instrument Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji',
+        'Segoe UI Emoji', 'Segoe UI Symbol', 'Noto Color Emoji';
+    --font-serif: 'Lora', Georgia, 'Times New Roman', serif;
+
+    --color-iss-50: #effbfc;
+    --color-iss-100: #d7f4f7;
+    --color-iss-200: #b0e8ee;
+    --color-iss-300: #7ad8e2;
+    --color-iss-400: #3ec3d1;
+    --color-iss-500: #1aa8b9;
+    --color-iss-600: #12899a;
+    --color-iss-700: #0f6f7f;
+    --color-iss-800: #0d5a68;
+    --color-iss-900: #0b4653;
+    --color-iss-950: #062f3a;
+
+    --color-forest-50: #f1faf5;
+    --color-forest-100: #ddf3e7;
+    --color-forest-200: #bce7cf;
+    --color-forest-300: #8fe0a8;
+    --color-forest-400: #68c17f;
+    --color-forest-500: #3aa87c;
+    --color-forest-600: #238b66;
+    --color-forest-700: #1b7355;
+    --color-forest-800: #145c45;
+    --color-forest-900: #104535;
+    --color-forest-950: #0b3327;
+
+    --color-sand-50: #fbfaf6;
+    --color-sand-100: #f5f2e9;
+    --color-sand-200: #e9e4d6;
+    --color-sand-300: #d9d1bd;
+
+    --shadow-soft: 0 24px 70px -34px rgba(6, 47, 58, 0.35);
+    --shadow-card: 0 18px 45px -30px rgba(6, 47, 58, 0.28);
+}
+
+@layer base {
+    html {
+        scroll-behavior: smooth;
+    }
+
+    body {
+        @apply bg-sand-50 text-slate-600 antialiased;
+    }
+
+    ::selection {
+        @apply bg-iss-300 text-iss-950;
+    }
+
+    :focus-visible {
+        @apply outline-2 outline-offset-2 outline-iss-500;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        html {
+            scroll-behavior: auto;
+        }
+
+        *,
+        *::before,
+        *::after {
+            animation-duration: 0.01ms !important;
+            animation-iteration-count: 1 !important;
+            transition-duration: 0.01ms !important;
+        }
+    }
+}
+
+@layer components {
+    .site-header {
+        @apply border-b border-transparent bg-white/90;
+        backdrop-filter: blur(18px);
+        transition: box-shadow 200ms ease, border-color 200ms ease, background-color 200ms ease;
+    }
+
+    .site-header.is-scrolled {
+        @apply border-slate-200/80 bg-white/95;
+        box-shadow: 0 12px 35px -24px rgba(6, 47, 58, 0.45);
+    }
+
+    .hero-slide {
+        position: absolute;
+        inset: 0;
+        height: 100%;
+        width: 100%;
+        object-fit: cover;
+        opacity: 0;
+        transition: opacity 1400ms ease-in-out;
+    }
+
+    .hero-slide.is-active {
+        opacity: 0.88;
+    }
+
+    .hero-grid {
+        background-image: radial-gradient(rgba(122, 216, 226, 0.2) 1px, transparent 1px);
+        background-size: 28px 28px;
+        mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.55), transparent 72%);
+    }
+
+    .eyebrow {
+        @apply inline-flex items-center gap-3 text-[11px] font-bold uppercase tracking-[0.2em] text-iss-600;
+    }
+
+    .eyebrow::before {
+        content: '';
+        @apply h-px w-8 bg-iss-500;
+    }
+
+    .eyebrow-inverse {
+        @apply text-iss-300;
+    }
+
+    .eyebrow-inverse::before {
+        @apply bg-iss-300/70;
+    }
+
+    .btn {
+        @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-[2px] px-6 py-3 text-sm font-semibold transition duration-200;
+    }
+
+    .btn-primary {
+        @apply bg-iss-400 text-iss-950 shadow-[0_14px_30px_-16px_rgba(62,195,209,0.85)] hover:-translate-y-0.5 hover:bg-iss-300;
+    }
+
+    .btn-dark {
+        @apply bg-iss-900 text-white hover:-translate-y-0.5 hover:bg-iss-800;
+    }
+
+    .btn-outline {
+        @apply border border-iss-900/20 bg-transparent text-iss-900 hover:border-iss-700 hover:bg-iss-50;
+    }
+
+    .btn-outline-light {
+        @apply border border-white/25 bg-white/5 text-white hover:border-white/50 hover:bg-white/10;
+    }
+
+    .map-dot {
+        @apply absolute z-10 flex h-8 w-8 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full;
+    }
+
+    .map-dot::before {
+        content: '';
+        @apply h-3 w-3 rounded-full border-2 border-white bg-iss-500 shadow-[0_0_0_4px_rgba(26,168,185,0.2)] transition duration-200;
+    }
+
+    .map-dot:hover::before,
+    .map-dot:focus-visible::before,
+    .map-dot.is-active::before {
+        @apply scale-125 bg-iss-700 shadow-[0_0_0_7px_rgba(26,168,185,0.25)];
+    }
+
+    .map-dot.is-active::after {
+        content: '';
+        @apply absolute inset-0 -z-10 animate-ping rounded-full bg-iss-400/30;
+        animation-duration: 2.2s;
+    }
+
+    .map-tooltip {
+        @apply pointer-events-none absolute left-1/2 z-20 w-max -translate-x-1/2 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-left opacity-0 shadow-xl transition duration-200;
+        bottom: calc(100% + 12px);
+        transform: translate(-50%, 6px);
+    }
+
+    .map-tooltip::after {
+        content: '';
+        @apply absolute left-1/2 top-full h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 rotate-45 border-b border-r border-slate-200 bg-white;
+    }
+
+    .map-dot:hover .map-tooltip,
+    .map-dot:focus-visible .map-tooltip,
+    .map-dot.is-active .map-tooltip {
+        @apply opacity-100;
+        transform: translate(-50%, 0);
+    }
+
+    .city-chip {
+        @apply inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-600 transition hover:border-iss-300 hover:text-iss-800;
+    }
+
+    .city-chip span {
+        @apply rounded-full bg-sand-100 px-1.5 py-0.5 text-[10px] font-bold text-slate-500;
+    }
+
+    .city-chip.is-active {
+        @apply border-iss-700 bg-iss-700 text-white shadow-sm;
+    }
+
+    .city-chip.is-active span {
+        @apply bg-white/15 text-white;
+    }
+
+    .news-card:hover .news-image {
+        transform: scale(1.045);
+    }
+
+    .cta-pattern {
+        background-image:
+            radial-gradient(circle at 82% 18%, rgba(122, 216, 226, 0.18), transparent 32%),
+            radial-gradient(circle at 10% 90%, rgba(26, 168, 185, 0.18), transparent 38%);
+    }
+
+    .footer-grid {
+        background-image: radial-gradient(rgba(122, 216, 226, 0.16) 1px, transparent 1px);
+        background-size: 24px 24px;
+    }
+
+    [data-reveal] {
+        opacity: 0;
+        transform: translateY(18px);
+        transition: opacity 700ms cubic-bezier(0.22, 1, 0.36, 1), transform 700ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    [data-reveal].is-visible {
+        opacity: 1;
+        transform: none;
+    }
+}
+
+@layer components {
+    .catalog-tab {
+        @apply h-[64px] w-1/2 rounded-t-[30px] bg-[#D5D6D6] px-3 text-center text-[15px] font-extrabold uppercase tracking-[0.12em] text-[#4B9CAF] transition duration-200 hover:bg-[#E8ECEA] hover:text-[#167D91] sm:h-[76px] sm:text-[23px];
+    }
+
+    .catalog-tab.is-active {
+        @apply bg-[#F4F5F5] text-[#4B9CAF];
+    }
+}
+
+@layer components {
+    .news-filter {
+        @apply inline-flex h-9 items-center gap-2 rounded-[2px] border border-[#D5DEE0] bg-white px-3 text-[11px] font-semibold text-[#5B6B70] transition hover:border-[#9DD6DE];
+    }
+
+    .news-filter span {
+        @apply text-[9px] font-bold text-[#8CA2AA];
+    }
+
+    .news-filter.is-active {
+        @apply border-[#1B84A3] bg-[#1B84A3] text-white;
+    }
+
+    .news-filter.is-active span {
+        @apply text-white/70;
+    }
+}
+
+@layer components {
+    .product-filter {
+        @apply inline-flex h-12 items-center gap-2 rounded-[4px] border border-[#D5DEE0] bg-white px-4 text-xs font-medium text-[#5B6B70] shadow-[0_2px_8px_-6px_rgba(10,48,62,0.25)] transition duration-200 hover:-translate-y-0.5 hover:border-[#83C9C8] hover:bg-[#F1FAF8] hover:text-[#0A625F] hover:shadow-[0_8px_16px_-12px_rgba(10,48,62,0.35)];
+    }
+
+    .product-filter.is-active {
+        @apply border-[#1B84A3] bg-white font-semibold text-[#0A303E];
+    }
+
+    .product-filter select {
+        @apply cursor-pointer;
+    }
+}
