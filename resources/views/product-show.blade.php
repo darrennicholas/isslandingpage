@@ -87,4 +87,7 @@
             </div>
         </section>
     @endif
+
+    {{-- CTA --}}
+    @include('partials.site-cta')
 @endsection

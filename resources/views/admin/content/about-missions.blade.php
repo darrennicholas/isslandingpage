@@ -5,8 +5,6 @@
 @section('content')
     @php
         $missionItems = \App\Models\CmsSection::missionItems($data);
-        $publishedCount = collect($missionItems)->where('status', 'published')->count();
-        $draftCount = collect($missionItems)->where('status', 'draft')->count();
         $sectionStatus = $data['status'] ?? 'published';
     @endphp
 
@@ -14,10 +12,7 @@
         <div class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
             <div>
                 <p class="text-[10px] font-bold uppercase tracking-[0.12em] text-[#7B8A83]">{{ __('Konten Landing Page / Tentang / Misi') }}</p>
-                <div class="mt-1 flex flex-wrap items-center gap-2">
-                    <h1 class="text-[26px] font-extrabold tracking-[-0.03em] text-forest-950 sm:text-[30px]">{{ __('Misi Perusahaan') }}</h1>
-                    <span class="inline-flex rounded-full px-2.5 py-1 text-[10px] font-bold {{ $sectionStatus === 'published' ? 'bg-forest-50 text-forest-700' : 'bg-[#F2F5F3] text-[#6B7F77]' }}">{{ $sectionStatus === 'published' ? __('Published') : __('Draft') }}</span>
-                </div>
+                <h1 class="mt-1 text-[26px] font-extrabold tracking-[-0.03em] text-forest-950 sm:text-[30px]">{{ __('Misi Perusahaan') }}</h1>
             </div>
 
             <a href="{{ route('admin.content.mission.create') }}" class="inline-flex h-10 shrink-0 items-center gap-2 rounded-[8px] bg-forest-700 px-4 text-[11px] font-bold text-white transition hover:bg-forest-800">
@@ -48,8 +43,6 @@
         <div class="mt-4 grid gap-3 sm:grid-cols-3">
             @foreach ([
                 ['label' => __('Total Poin Misi'), 'value' => count($missionItems), 'icon' => 'flag'],
-                ['label' => __('Published'), 'value' => $publishedCount, 'icon' => 'check'],
-                ['label' => __('Draft'), 'value' => $draftCount, 'icon' => 'clock'],
             ] as $stat)
                 <div class="flex min-h-[82px] items-start justify-between gap-3 rounded-[11px] border border-[#E1E8E3] bg-white p-4">
                     <div>
@@ -74,7 +67,6 @@
                             <th class="px-4 py-3 sm:px-5">{{ __('Urutan') }}</th>
                             <th class="px-4 py-3">{{ __('Ikon') }}</th>
                             <th class="px-4 py-3">{{ __('Isi Butir Misi') }}</th>
-                            <th class="px-4 py-3">{{ __('Status') }}</th>
                             <th class="px-4 py-3 sm:px-5">{{ __('Terakhir Diperbarui') }}</th>
                         </tr>
                     </thead>
@@ -96,13 +88,10 @@
                                     <span class="grid h-10 w-10 place-items-center rounded-[8px] bg-[#E6F7FA] text-[#0A7B8C]"><x-icon :name="$missionItem['icon'] ?? 'lightbulb'" class="h-5 w-5" /></span>
                                 </td>
                                 <td class="max-w-[420px] px-4 py-3.5 text-[#5F7068]"><span class="line-clamp-2">{{ $missionItem['text'] ?? '—' }}</span></td>
-                                <td class="px-4 py-3.5">
-                                    <span class="inline-flex rounded-full px-2.5 py-1 text-[10px] font-bold {{ ($missionItem['status'] ?? 'published') === 'published' ? 'bg-forest-50 text-forest-700' : 'bg-[#F2F5F3] text-[#6B7F77]' }}">{{ ($missionItem['status'] ?? 'published') === 'published' ? __('Published') : __('Draft') }}</span>
-                                </td>
                                 <td class="px-4 py-3.5 text-[#8C9B94] sm:px-5">{{ $record?->updated_at?->translatedFormat('d M Y, H:i') ?? '—' }}</td>
                             </tr>
                         @empty
-                            <tr><td colspan="6" class="px-5 py-10 text-center text-xs text-[#7B8A83]">{{ __('Belum ada butir misi. Pilih Tambah Poin Misi untuk membuat butir pertama.') }}</td></tr>
+                            <tr><td colspan="5" class="px-5 py-10 text-center text-xs text-[#7B8A83]">{{ __('Belum ada butir misi. Pilih Tambah Poin Misi untuk membuat butir pertama.') }}</td></tr>
                         @endforelse
                     </tbody>
                 </table>

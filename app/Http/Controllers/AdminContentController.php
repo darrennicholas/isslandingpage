@@ -37,8 +37,8 @@ class AdminContentController extends Controller
     public function edit(string $section): View
     {
         $config = $this->sectionConfig($section);
-        $data = CmsSection::content($section);
-        $record = CmsSection::query()->where('key', $section)->first();
+        $data = $this->content($section);
+        $record = CmsSection::query()->where('key', CmsSection::storageKey($section, $this->contentLocale()))->first();
         $view = match ($section) {
             'home.stats' => 'admin.content.stats',
             'home.distribution' => 'admin.content.distribution',
@@ -76,7 +76,7 @@ class AdminContentController extends Controller
         $this->sectionConfig($section);
         abort_unless($section === 'home.categories', 404);
 
-        $data = CmsSection::content($section);
+        $data = $this->content($section);
         $cards = CmsSection::categoryCards($data);
         $card = [
             'id' => max(array_column($cards, 'id') ?: [0]) + 1,
@@ -102,7 +102,7 @@ class AdminContentController extends Controller
 
         $this->validateCategory($request, $config);
 
-        $data = CmsSection::content($section);
+        $data = $this->content($section);
         $this->applySectionFields($request, $config, $data);
         $cards = CmsSection::categoryCards($data);
         $id = max(array_column($cards, 'id') ?: [0]) + 1;
@@ -112,7 +112,7 @@ class AdminContentController extends Controller
         $cards[] = ['id' => $id] + $cardData;
         $data['cards'] = $cards;
 
-        CmsSection::query()->updateOrCreate(['key' => $section], ['data' => $data]);
+        $this->saveSection($section, $data);
 
         return redirect()
             ->route('admin.content.edit', ['section' => $section])
@@ -128,7 +128,7 @@ class AdminContentController extends Controller
         $this->sectionConfig($section);
         abort_unless($section === 'home.categories', 404);
 
-        $data = CmsSection::content($section);
+        $data = $this->content($section);
         $current = collect(CmsSection::categoryCards($data))->firstWhere('id', $card);
         abort_if($current === null, 404);
 
@@ -151,7 +151,7 @@ class AdminContentController extends Controller
 
         $this->validateCategory($request, $config);
 
-        $data = CmsSection::content($section);
+        $data = $this->content($section);
         $this->applySectionFields($request, $config, $data);
         $cards = CmsSection::categoryCards($data);
         $index = collect($cards)->search(fn (array $item): bool => $item['id'] === $card);
@@ -163,7 +163,7 @@ class AdminContentController extends Controller
         $cards[$index]['image'] = $this->categoryImage($request, $oldImage) ?? '';
         $data['cards'] = $cards;
 
-        CmsSection::query()->updateOrCreate(['key' => $section], ['data' => $data]);
+        $this->saveSection($section, $data);
 
         return redirect()
             ->route('admin.content.edit', ['section' => $section])
@@ -179,13 +179,13 @@ class AdminContentController extends Controller
         $this->sectionConfig($section);
         abort_unless($section === 'home.categories', 404);
 
-        $data = CmsSection::content($section);
+        $data = $this->content($section);
         $cards = CmsSection::categoryCards($data);
         $filtered = array_values(array_filter($cards, fn (array $item): bool => $item['id'] !== $card));
         abort_if(count($filtered) === count($cards), 404);
 
         $data['cards'] = $filtered;
-        CmsSection::query()->updateOrCreate(['key' => $section], ['data' => $data]);
+        $this->saveSection($section, $data);
 
         return redirect()
             ->route('admin.content.edit', ['section' => $section])
@@ -279,7 +279,7 @@ class AdminContentController extends Controller
         $section = 'home.news';
         $this->sectionConfig($section);
 
-        $data = CmsSection::content($section);
+        $data = $this->content($section);
         $items = CmsSection::newsItems($data);
         $item = [
             'id' => max(array_column($items, 'id') ?: [0]) + 1,
@@ -306,7 +306,7 @@ class AdminContentController extends Controller
 
         $this->validateNews($request, $config);
 
-        $data = CmsSection::content($section);
+        $data = $this->content($section);
         $this->applySectionFields($request, $config, $data);
         $items = CmsSection::newsItems($data);
         $id = max(array_column($items, 'id') ?: [0]) + 1;
@@ -315,7 +315,7 @@ class AdminContentController extends Controller
         $items[] = ['id' => $id] + $itemData;
         $data['items'] = $items;
 
-        CmsSection::query()->updateOrCreate(['key' => $section], ['data' => $data]);
+        $this->saveSection($section, $data);
 
         return redirect()
             ->route('admin.content.edit', ['section' => $section])
@@ -330,7 +330,7 @@ class AdminContentController extends Controller
         $section = 'home.news';
         $this->sectionConfig($section);
 
-        $data = CmsSection::content($section);
+        $data = $this->content($section);
         $current = collect(CmsSection::newsItems($data))->firstWhere('id', $item);
         abort_if($current === null, 404);
 
@@ -352,7 +352,7 @@ class AdminContentController extends Controller
 
         $this->validateNews($request, $config);
 
-        $data = CmsSection::content($section);
+        $data = $this->content($section);
         $this->applySectionFields($request, $config, $data);
         $items = CmsSection::newsItems($data);
         $index = collect($items)->search(fn (array $row): bool => $row['id'] === $item);
@@ -363,7 +363,7 @@ class AdminContentController extends Controller
         $items[$index]['image'] = $this->newsImage($request, $oldImage) ?? '';
         $data['items'] = $items;
 
-        CmsSection::query()->updateOrCreate(['key' => $section], ['data' => $data]);
+        $this->saveSection($section, $data);
 
         return redirect()
             ->route('admin.content.edit', ['section' => $section])
@@ -378,7 +378,7 @@ class AdminContentController extends Controller
         $section = 'home.news';
         $this->sectionConfig($section);
 
-        $data = CmsSection::content($section);
+        $data = $this->content($section);
         $items = CmsSection::newsItems($data);
         $current = collect($items)->firstWhere('id', $item);
         abort_if($current === null, 404);
@@ -389,7 +389,7 @@ class AdminContentController extends Controller
 
         $data['items'] = array_values(array_filter($items, fn (array $row): bool => $row['id'] !== $item));
 
-        CmsSection::query()->updateOrCreate(['key' => $section], ['data' => $data]);
+        $this->saveSection($section, $data);
 
         return redirect()
             ->route('admin.content.edit', ['section' => $section])
@@ -468,6 +468,35 @@ class AdminContentController extends Controller
     }
 
     /**
+     * Show the combined vision and mission editor.
+     */
+    public function visionMissions(): View
+    {
+        $visionSection = 'about.vision';
+        $missionSection = 'about.missions';
+
+        $visionConfig = $this->sectionConfig($visionSection);
+        $missionConfig = $this->sectionConfig($missionSection);
+
+        $vision = $this->content($visionSection);
+        $missionData = $this->content($missionSection);
+        $missionItems = CmsSection::missionItems($missionData);
+        $missionRecord = CmsSection::query()
+            ->where('key', CmsSection::storageKey($missionSection, $this->contentLocale()))
+            ->first();
+
+        return view('admin.content.about-vision-missions', [
+            'visionSection' => $visionSection,
+            'visionConfig' => $visionConfig,
+            'vision' => $vision,
+            'missionSection' => $missionSection,
+            'missionConfig' => $missionConfig,
+            'missionItems' => $missionItems,
+            'missionRecord' => $missionRecord,
+        ]);
+    }
+
+    /**
      * Show the form for creating a mission item.
      */
     public function createMission(): View
@@ -475,7 +504,7 @@ class AdminContentController extends Controller
         $section = 'about.missions';
         $this->sectionConfig($section);
 
-        $data = CmsSection::content($section);
+        $data = $this->content($section);
         $items = CmsSection::missionItems($data);
         $item = [
             'id' => max(array_column($items, 'id') ?: [0]) + 1,
@@ -498,7 +527,7 @@ class AdminContentController extends Controller
 
         $this->validateMission($request, $config);
 
-        $data = CmsSection::content($section);
+        $data = $this->content($section);
         $this->applySectionFields($request, $config, $data);
         $items = CmsSection::missionItems($data);
         $id = max(array_column($items, 'id') ?: [0]) + 1;
@@ -508,10 +537,10 @@ class AdminContentController extends Controller
         $items[] = ['id' => $id] + $itemData;
         $data['items'] = $items;
 
-        CmsSection::query()->updateOrCreate(['key' => $section], ['data' => $data]);
+        $this->saveSection($section, $data);
 
         return redirect()
-            ->route('admin.content.edit', ['section' => $section])
+            ->route('admin.content.vision-missions')
             ->with('status', __('Butir misi berhasil ditambahkan.'));
     }
 
@@ -523,7 +552,7 @@ class AdminContentController extends Controller
         $section = 'about.missions';
         $this->sectionConfig($section);
 
-        $data = CmsSection::content($section);
+        $data = $this->content($section);
         $current = collect(CmsSection::missionItems($data))->firstWhere('id', $item);
         abort_if($current === null, 404);
 
@@ -545,7 +574,7 @@ class AdminContentController extends Controller
 
         $this->validateMission($request, $config);
 
-        $data = CmsSection::content($section);
+        $data = $this->content($section);
         $this->applySectionFields($request, $config, $data);
         $items = CmsSection::missionItems($data);
         $index = collect($items)->search(fn (array $row): bool => $row['id'] === $item);
@@ -559,10 +588,10 @@ class AdminContentController extends Controller
         $items[$index] = ['id' => $item] + $itemData;
         $data['items'] = $items;
 
-        CmsSection::query()->updateOrCreate(['key' => $section], ['data' => $data]);
+        $this->saveSection($section, $data);
 
         return redirect()
-            ->route('admin.content.edit', ['section' => $section])
+            ->route('admin.content.vision-missions')
             ->with('status', __('Butir misi berhasil diperbarui.'));
     }
 
@@ -574,7 +603,7 @@ class AdminContentController extends Controller
         $section = 'about.missions';
         $this->sectionConfig($section);
 
-        $data = CmsSection::content($section);
+        $data = $this->content($section);
         $items = CmsSection::missionItems($data);
         $current = collect($items)->firstWhere('id', $item);
         abort_if($current === null, 404);
@@ -584,10 +613,10 @@ class AdminContentController extends Controller
         }
 
         $data['items'] = array_values(array_filter($items, fn (array $row): bool => $row['id'] !== $item));
-        CmsSection::query()->updateOrCreate(['key' => $section], ['data' => $data]);
+        $this->saveSection($section, $data);
 
         return redirect()
-            ->route('admin.content.edit', ['section' => $section])
+            ->route('admin.content.vision-missions')
             ->with('status', __('Butir misi berhasil dihapus.'));
     }
 
@@ -658,9 +687,9 @@ class AdminContentController extends Controller
         $section = 'products.comparison';
         $config = $this->sectionConfig($section);
 
-        $data = CmsSection::content($section);
+        $data = $this->content($section);
         $items = CmsSection::comparisonItems($data);
-        $record = CmsSection::query()->where('key', $section)->first();
+        $record = CmsSection::query()->where('key', CmsSection::storageKey($section, $this->contentLocale()))->first();
         $products = collect(config('products.details', []))->only(self::COMPARISON_SLUGS)->all();
 
         return view('admin.content.comparisons', compact('section', 'config', 'data', 'items', 'record', 'products'));
@@ -674,7 +703,7 @@ class AdminContentController extends Controller
         $section = 'products.comparison';
         $this->sectionConfig($section);
 
-        $data = CmsSection::content($section);
+        $data = $this->content($section);
         $current = collect(CmsSection::comparisonItems($data))->firstWhere('id', $item);
         abort_if($current === null, 404);
 
@@ -694,7 +723,7 @@ class AdminContentController extends Controller
         $section = 'products.comparison';
         $this->sectionConfig($section);
 
-        $data = CmsSection::content($section);
+        $data = $this->content($section);
         $items = CmsSection::comparisonItems($data);
         $index = collect($items)->search(fn (array $row): bool => $row['id'] === $item);
         abort_if($index === false, 404);
@@ -707,7 +736,7 @@ class AdminContentController extends Controller
         $items[$index] = ['id' => $item] + $itemData;
         $data['items'] = $items;
 
-        CmsSection::query()->updateOrCreate(['key' => $section], ['data' => $data]);
+        $this->saveSection($section, $data);
 
         return redirect()
             ->route('admin.content.comparison.index')
@@ -722,7 +751,7 @@ class AdminContentController extends Controller
         $section = 'products.comparison';
         $this->sectionConfig($section);
 
-        $data = CmsSection::content($section);
+        $data = $this->content($section);
         $items = CmsSection::comparisonItems($data);
         $current = collect($items)->firstWhere('id', $item);
         abort_if($current === null, 404);
@@ -733,7 +762,7 @@ class AdminContentController extends Controller
 
         $data['items'] = array_values(array_filter($items, fn (array $row): bool => $row['id'] !== $item));
 
-        CmsSection::query()->updateOrCreate(['key' => $section], ['data' => $data]);
+        $this->saveSection($section, $data);
 
         return redirect()
             ->route('admin.content.comparison.index')
@@ -748,7 +777,7 @@ class AdminContentController extends Controller
         $section = 'products.comparison';
         $this->sectionConfig($section);
 
-        $data = CmsSection::content($section);
+        $data = $this->content($section);
         $items = CmsSection::comparisonItems($data);
         $index = collect($items)->search(fn (array $row): bool => $row['id'] === $item);
         abort_if($index === false, 404);
@@ -758,7 +787,7 @@ class AdminContentController extends Controller
         if (isset($items[$target])) {
             [$items[$index], $items[$target]] = [$items[$target], $items[$index]];
             $data['items'] = array_values($items);
-            CmsSection::query()->updateOrCreate(['key' => $section], ['data' => $data]);
+            $this->saveSection($section, $data);
         }
 
         return redirect()
@@ -821,9 +850,9 @@ class AdminContentController extends Controller
         $section = 'news.publications';
         $config = $this->sectionConfig($section);
 
-        $data = CmsSection::content($section);
+        $data = $this->content($section);
         $items = CmsSection::publicationItems($data);
-        $record = CmsSection::query()->where('key', $section)->first();
+        $record = CmsSection::query()->where('key', CmsSection::storageKey($section, $this->contentLocale()))->first();
 
         return view('admin.content.publications', compact('section', 'config', 'data', 'items', 'record'));
     }
@@ -836,7 +865,7 @@ class AdminContentController extends Controller
         $section = 'news.publications';
         $this->sectionConfig($section);
 
-        $data = CmsSection::content($section);
+        $data = $this->content($section);
         $items = CmsSection::publicationItems($data);
         $type = $request->query('type') === 'artikel' ? 'artikel' : 'berita';
         $item = [
@@ -874,7 +903,7 @@ class AdminContentController extends Controller
         $section = 'news.publications';
         $this->sectionConfig($section);
 
-        $data = CmsSection::content($section);
+        $data = $this->content($section);
         $items = CmsSection::publicationItems($data);
         $this->validatePublication($request, $items);
 
@@ -884,7 +913,7 @@ class AdminContentController extends Controller
         $items[] = ['id' => $id] + $itemData;
         $data['items'] = $items;
 
-        CmsSection::query()->updateOrCreate(['key' => $section], ['data' => $data]);
+        $this->saveSection($section, $data);
 
         return redirect()
             ->route('admin.content.publication.index')
@@ -899,7 +928,7 @@ class AdminContentController extends Controller
         $section = 'news.publications';
         $this->sectionConfig($section);
 
-        $data = CmsSection::content($section);
+        $data = $this->content($section);
         $current = collect(CmsSection::publicationItems($data))->firstWhere('id', $item);
         abort_if($current === null, 404);
 
@@ -919,7 +948,7 @@ class AdminContentController extends Controller
         $section = 'news.publications';
         $this->sectionConfig($section);
 
-        $data = CmsSection::content($section);
+        $data = $this->content($section);
         $items = CmsSection::publicationItems($data);
         $index = collect($items)->search(fn (array $row): bool => $row['id'] === $item);
         abort_if($index === false, 404);
@@ -932,7 +961,7 @@ class AdminContentController extends Controller
         $items[$index] = ['id' => $item] + $itemData;
         $data['items'] = $items;
 
-        CmsSection::query()->updateOrCreate(['key' => $section], ['data' => $data]);
+        $this->saveSection($section, $data);
 
         return redirect()
             ->route('admin.content.publication.index')
@@ -947,7 +976,7 @@ class AdminContentController extends Controller
         $section = 'news.publications';
         $this->sectionConfig($section);
 
-        $data = CmsSection::content($section);
+        $data = $this->content($section);
         $items = CmsSection::publicationItems($data);
         $current = collect($items)->firstWhere('id', $item);
         abort_if($current === null, 404);
@@ -958,7 +987,7 @@ class AdminContentController extends Controller
 
         $data['items'] = array_values(array_filter($items, fn (array $row): bool => $row['id'] !== $item));
 
-        CmsSection::query()->updateOrCreate(['key' => $section], ['data' => $data]);
+        $this->saveSection($section, $data);
 
         return redirect()
             ->route('admin.content.publication.index')
@@ -1047,9 +1076,9 @@ class AdminContentController extends Controller
         $section = 'products.services';
         $config = $this->sectionConfig($section);
 
-        $data = CmsSection::content($section);
+        $data = $this->content($section);
         $items = CmsSection::serviceItems($data);
-        $record = CmsSection::query()->where('key', $section)->first();
+        $record = CmsSection::query()->where('key', CmsSection::storageKey($section, $this->contentLocale()))->first();
 
         return view('admin.content.services', compact('section', 'config', 'data', 'items', 'record'));
     }
@@ -1062,7 +1091,7 @@ class AdminContentController extends Controller
         $section = 'products.services';
         $this->sectionConfig($section);
 
-        $data = CmsSection::content($section);
+        $data = $this->content($section);
         $items = CmsSection::serviceItems($data);
         $item = [
             'id' => max(array_column($items, 'id') ?: [0]) + 1,
@@ -1093,7 +1122,7 @@ class AdminContentController extends Controller
 
         $this->validateService($request);
 
-        $data = CmsSection::content($section);
+        $data = $this->content($section);
         $items = CmsSection::serviceItems($data);
         $id = max(array_column($items, 'id') ?: [0]) + 1;
         $itemData = $this->serviceData($request);
@@ -1101,7 +1130,7 @@ class AdminContentController extends Controller
         $items[] = ['id' => $id] + $itemData;
         $data['items'] = $items;
 
-        CmsSection::query()->updateOrCreate(['key' => $section], ['data' => $data]);
+        $this->saveSection($section, $data);
 
         return redirect()
             ->route('admin.content.service.index')
@@ -1116,7 +1145,7 @@ class AdminContentController extends Controller
         $section = 'products.services';
         $this->sectionConfig($section);
 
-        $data = CmsSection::content($section);
+        $data = $this->content($section);
         $current = collect(CmsSection::serviceItems($data))->firstWhere('id', $item);
         abort_if($current === null, 404);
 
@@ -1138,7 +1167,7 @@ class AdminContentController extends Controller
 
         $this->validateService($request);
 
-        $data = CmsSection::content($section);
+        $data = $this->content($section);
         $items = CmsSection::serviceItems($data);
         $index = collect($items)->search(fn (array $row): bool => $row['id'] === $item);
         abort_if($index === false, 404);
@@ -1149,7 +1178,7 @@ class AdminContentController extends Controller
         $items[$index] = ['id' => $item] + $itemData;
         $data['items'] = $items;
 
-        CmsSection::query()->updateOrCreate(['key' => $section], ['data' => $data]);
+        $this->saveSection($section, $data);
 
         return redirect()
             ->route('admin.content.service.index')
@@ -1164,7 +1193,7 @@ class AdminContentController extends Controller
         $section = 'products.services';
         $this->sectionConfig($section);
 
-        $data = CmsSection::content($section);
+        $data = $this->content($section);
         $items = CmsSection::serviceItems($data);
         $current = collect($items)->firstWhere('id', $item);
         abort_if($current === null, 404);
@@ -1175,7 +1204,7 @@ class AdminContentController extends Controller
 
         $data['items'] = array_values(array_filter($items, fn (array $row): bool => $row['id'] !== $item));
 
-        CmsSection::query()->updateOrCreate(['key' => $section], ['data' => $data]);
+        $this->saveSection($section, $data);
 
         return redirect()
             ->route('admin.content.service.index')
@@ -1190,7 +1219,7 @@ class AdminContentController extends Controller
         $section = 'products.services';
         $this->sectionConfig($section);
 
-        $data = CmsSection::content($section);
+        $data = $this->content($section);
         $items = CmsSection::serviceItems($data);
         $index = collect($items)->search(fn (array $row): bool => $row['id'] === $item);
         abort_if($index === false, 404);
@@ -1200,7 +1229,7 @@ class AdminContentController extends Controller
         if (isset($items[$target])) {
             [$items[$index], $items[$target]] = [$items[$target], $items[$index]];
             $data['items'] = array_values($items);
-            CmsSection::query()->updateOrCreate(['key' => $section], ['data' => $data]);
+            $this->saveSection($section, $data);
         }
 
         return redirect()
@@ -1257,9 +1286,9 @@ class AdminContentController extends Controller
         $section = 'products.categories';
         $config = $this->sectionConfig($section);
 
-        $data = CmsSection::content($section);
+        $data = $this->content($section);
         $items = CmsSection::productCategories($data);
-        $record = CmsSection::query()->where('key', $section)->first();
+        $record = CmsSection::query()->where('key', CmsSection::storageKey($section, $this->contentLocale()))->first();
         $counts = collect(config('products.details', []))->countBy('category');
 
         return view('admin.content.product-categories', compact('section', 'config', 'data', 'items', 'record', 'counts'));
@@ -1273,7 +1302,7 @@ class AdminContentController extends Controller
         $section = 'products.categories';
         $this->sectionConfig($section);
 
-        $data = CmsSection::content($section);
+        $data = $this->content($section);
         $items = CmsSection::productCategories($data);
         $item = [
             'id' => max(array_column($items, 'id') ?: [0]) + 1,
@@ -1300,7 +1329,7 @@ class AdminContentController extends Controller
         $section = 'products.categories';
         $this->sectionConfig($section);
 
-        $data = CmsSection::content($section);
+        $data = $this->content($section);
         $items = CmsSection::productCategories($data);
         $this->validateProductCategory($request, $items);
 
@@ -1308,7 +1337,7 @@ class AdminContentController extends Controller
         $items[] = ['id' => $id] + $this->productCategoryData($request);
         $data['items'] = $items;
 
-        CmsSection::query()->updateOrCreate(['key' => $section], ['data' => $data]);
+        $this->saveSection($section, $data);
 
         return redirect()
             ->route('admin.content.product-category.index')
@@ -1323,7 +1352,7 @@ class AdminContentController extends Controller
         $section = 'products.categories';
         $this->sectionConfig($section);
 
-        $data = CmsSection::content($section);
+        $data = $this->content($section);
         $current = collect(CmsSection::productCategories($data))->firstWhere('id', $card);
         abort_if($current === null, 404);
 
@@ -1343,7 +1372,7 @@ class AdminContentController extends Controller
         $section = 'products.categories';
         $this->sectionConfig($section);
 
-        $data = CmsSection::content($section);
+        $data = $this->content($section);
         $items = CmsSection::productCategories($data);
         $index = collect($items)->search(fn (array $row): bool => $row['id'] === $card);
         abort_if($index === false, 404);
@@ -1353,7 +1382,7 @@ class AdminContentController extends Controller
         $items[$index] = ['id' => $card] + $this->productCategoryData($request);
         $data['items'] = $items;
 
-        CmsSection::query()->updateOrCreate(['key' => $section], ['data' => $data]);
+        $this->saveSection($section, $data);
 
         return redirect()
             ->route('admin.content.product-category.index')
@@ -1368,13 +1397,13 @@ class AdminContentController extends Controller
         $section = 'products.categories';
         $this->sectionConfig($section);
 
-        $data = CmsSection::content($section);
+        $data = $this->content($section);
         $items = CmsSection::productCategories($data);
         $filtered = array_values(array_filter($items, fn (array $row): bool => $row['id'] !== $card));
         abort_if(count($filtered) === count($items), 404);
 
         $data['items'] = $filtered;
-        CmsSection::query()->updateOrCreate(['key' => $section], ['data' => $data]);
+        $this->saveSection($section, $data);
 
         return redirect()
             ->route('admin.content.product-category.index')
@@ -1389,7 +1418,7 @@ class AdminContentController extends Controller
         $section = 'products.categories';
         $this->sectionConfig($section);
 
-        $data = CmsSection::content($section);
+        $data = $this->content($section);
         $items = CmsSection::productCategories($data);
         $index = collect($items)->search(fn (array $row): bool => $row['id'] === $card);
         abort_if($index === false, 404);
@@ -1399,7 +1428,7 @@ class AdminContentController extends Controller
         if (isset($items[$target])) {
             [$items[$index], $items[$target]] = [$items[$target], $items[$index]];
             $data['items'] = array_values($items);
-            CmsSection::query()->updateOrCreate(['key' => $section], ['data' => $data]);
+            $this->saveSection($section, $data);
         }
 
         return redirect()
@@ -1458,7 +1487,7 @@ class AdminContentController extends Controller
         $section = 'products.bundles';
         $this->sectionConfig($section);
 
-        $data = CmsSection::content($section);
+        $data = $this->content($section);
         $items = CmsSection::bundleItems($data);
         $item = [
             'id' => max(array_column($items, 'id') ?: [0]) + 1,
@@ -1491,7 +1520,7 @@ class AdminContentController extends Controller
 
         $this->validateBundle($request, $config);
 
-        $data = CmsSection::content($section);
+        $data = $this->content($section);
         $this->applySectionFields($request, $config, $data);
         $items = CmsSection::bundleItems($data);
         $id = max(array_column($items, 'id') ?: [0]) + 1;
@@ -1502,7 +1531,7 @@ class AdminContentController extends Controller
         $items[] = ['id' => $id] + $itemData;
         $data['items'] = $items;
 
-        CmsSection::query()->updateOrCreate(['key' => $section], ['data' => $data]);
+        $this->saveSection($section, $data);
 
         return redirect()
             ->route('admin.content.edit', ['section' => $section])
@@ -1517,7 +1546,7 @@ class AdminContentController extends Controller
         $section = 'products.bundles';
         $this->sectionConfig($section);
 
-        $data = CmsSection::content($section);
+        $data = $this->content($section);
         $current = collect(CmsSection::bundleItems($data))->firstWhere('id', $item);
         abort_if($current === null, 404);
 
@@ -1537,9 +1566,9 @@ class AdminContentController extends Controller
         $section = 'products.bundles';
         $config = $this->sectionConfig($section);
 
-        $data = CmsSection::content($section);
+        $data = $this->content($section);
         $items = CmsSection::bundleItems($data);
-        $record = CmsSection::query()->where('key', $section)->first();
+        $record = CmsSection::query()->where('key', CmsSection::storageKey($section, $this->contentLocale()))->first();
 
         return view('admin.content.bundles-detail', compact('section', 'config', 'data', 'items', 'record'));
     }
@@ -1552,7 +1581,7 @@ class AdminContentController extends Controller
         $section = 'products.bundles';
         $config = $this->sectionConfig($section);
 
-        $data = CmsSection::content($section);
+        $data = $this->content($section);
         $current = collect(CmsSection::bundleItems($data))->firstWhere('id', $item);
         abort_if($current === null, 404);
 
@@ -1574,7 +1603,7 @@ class AdminContentController extends Controller
 
         $this->validateBundleDetail($request);
 
-        $data = CmsSection::content($section);
+        $data = $this->content($section);
         $items = CmsSection::bundleItems($data);
         $index = collect($items)->search(fn (array $row): bool => $row['id'] === $item);
         abort_if($index === false, 404);
@@ -1588,7 +1617,7 @@ class AdminContentController extends Controller
         $items[$index]['id'] = $item;
         $data['items'] = $items;
 
-        CmsSection::query()->updateOrCreate(['key' => $section], ['data' => $data]);
+        $this->saveSection($section, $data);
 
         return redirect()
             ->route('admin.content.bundle.detail.edit', ['item' => $item])
@@ -1624,6 +1653,9 @@ class AdminContentController extends Controller
             'item.discover_title' => ['nullable', 'string', 'max:160'],
             'item.discover_link_label' => ['nullable', 'string', 'max:80'],
             'item.discover_link_url' => ['nullable', 'string', 'max:255'],
+            'item.discover_product_1' => ['nullable', 'string', Rule::in(array_keys(config('products.details', [])))],
+            'item.discover_product_2' => ['nullable', 'string', Rule::in(array_keys(config('products.details', [])))],
+            'item.discover_product_3' => ['nullable', 'string', Rule::in(array_keys(config('products.details', [])))],
             'item.features' => ['nullable', 'string', 'max:2000'],
             'item_detail_image' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:4096'],
             'detail_logo' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:4096'],
@@ -1651,6 +1683,9 @@ class AdminContentController extends Controller
             'item.discover_title' => 'Judul produk lainnya',
             'item.discover_link_label' => 'Label tautan produk lainnya',
             'item.discover_link_url' => 'URL tautan produk lainnya',
+            'item.discover_product_1' => 'Produk lainnya 1',
+            'item.discover_product_2' => 'Produk lainnya 2',
+            'item.discover_product_3' => 'Produk lainnya 3',
             'item.features' => 'Daftar isi paket',
             'item_detail_image' => 'Gambar detail bundling',
             'detail_logo' => 'Logo detail bundling',
@@ -1667,7 +1702,7 @@ class AdminContentController extends Controller
 
         $this->validateBundle($request, $config);
 
-        $data = CmsSection::content($section);
+        $data = $this->content($section);
         $this->applySectionFields($request, $config, $data);
         $items = CmsSection::bundleItems($data);
         $index = collect($items)->search(fn (array $row): bool => $row['id'] === $item);
@@ -1679,7 +1714,7 @@ class AdminContentController extends Controller
         $items[$index] = ['id' => $item] + $itemData + $items[$index];
         $data['items'] = $items;
 
-        CmsSection::query()->updateOrCreate(['key' => $section], ['data' => $data]);
+        $this->saveSection($section, $data);
 
         return redirect()
             ->route('admin.content.edit', ['section' => $section])
@@ -1694,7 +1729,7 @@ class AdminContentController extends Controller
         $section = 'products.bundles';
         $this->sectionConfig($section);
 
-        $data = CmsSection::content($section);
+        $data = $this->content($section);
         $items = CmsSection::bundleItems($data);
         $current = collect($items)->firstWhere('id', $item);
         abort_if($current === null, 404);
@@ -1707,7 +1742,7 @@ class AdminContentController extends Controller
 
         $data['items'] = array_values(array_filter($items, fn (array $row): bool => $row['id'] !== $item));
 
-        CmsSection::query()->updateOrCreate(['key' => $section], ['data' => $data]);
+        $this->saveSection($section, $data);
 
         return redirect()
             ->route('admin.content.edit', ['section' => $section])
@@ -1790,6 +1825,9 @@ class AdminContentController extends Controller
             'discover_title' => (string) $request->input('item.discover_title', 'Produk Hemodialisis Lainnya'),
             'discover_link_label' => (string) $request->input('item.discover_link_label', 'Jelajahi Semua Produk'),
             'discover_link_url' => (string) $request->input('item.discover_link_url', '/produk#catalog'),
+            'discover_product_1' => (string) $request->input('item.discover_product_1', ''),
+            'discover_product_2' => (string) $request->input('item.discover_product_2', ''),
+            'discover_product_3' => (string) $request->input('item.discover_product_3', ''),
             'features' => (string) $request->input('item.features', ''),
         ];
     }
@@ -1822,7 +1860,7 @@ class AdminContentController extends Controller
         $this->sectionConfig($section);
         abort_unless($section === 'home.hero', 404);
 
-        $data = CmsSection::content($section);
+        $data = $this->content($section);
         $slides = CmsSection::heroSlides($data);
         $slide = max(array_column($slides, 'id') ?: [0]) + 1;
         $currentSlide = ['image' => '', 'alt' => '', 'position' => 'center', 'status' => 'draft'];
@@ -1860,7 +1898,7 @@ class AdminContentController extends Controller
 
         $request->validate($rules);
 
-        $data = CmsSection::content($section);
+        $data = $this->content($section);
         $slides = CmsSection::heroSlides($data);
         $slide = max(array_column($slides, 'id') ?: [0]) + 1;
         $image = $request->hasFile('images.image') ? 'storage/'.$request->file('images.image')->store('cms', 'public') : '';
@@ -1884,7 +1922,7 @@ class AdminContentController extends Controller
         ];
         $data['slides'] = $slides;
 
-        CmsSection::query()->updateOrCreate(['key' => $section], ['data' => $data]);
+        $this->saveSection($section, $data);
 
         return redirect()
             ->route('admin.content.edit', ['section' => $section])
@@ -1899,7 +1937,7 @@ class AdminContentController extends Controller
         $this->sectionConfig($section);
         abort_unless($section === 'home.hero', 404);
 
-        $data = CmsSection::content($section);
+        $data = $this->content($section);
         $currentSlide = collect(CmsSection::heroSlides($data))->firstWhere('id', $slide);
         abort_if($currentSlide === null, 404);
         $data = array_replace($data, $currentSlide['content'] ?? []);
@@ -1917,7 +1955,7 @@ class AdminContentController extends Controller
         $config = $this->sectionConfig($section);
         abort_unless($section === 'home.hero', 404);
 
-        $data = CmsSection::content($section);
+        $data = $this->content($section);
         $slides = CmsSection::heroSlides($data);
         $slideIndex = collect($slides)->search(fn (array $item): bool => $item['id'] === $slide);
         abort_if($slideIndex === false, 404);
@@ -1968,10 +2006,7 @@ class AdminContentController extends Controller
         $slides[$slideIndex] = $currentSlide;
         $data['slides'] = array_values($slides);
 
-        CmsSection::query()->updateOrCreate(
-            ['key' => $section],
-            ['data' => $data],
-        );
+        $this->saveSection($section, $data);
 
         if ($request->hasFile('images.image') && is_string($oldPath) && str_starts_with($oldPath, 'storage/cms/')) {
             Storage::disk('public')->delete(str_replace('storage/', '', $oldPath));
@@ -1990,16 +2025,13 @@ class AdminContentController extends Controller
         $this->sectionConfig($section);
         abort_unless($section === 'home.hero', 404);
 
-        $data = CmsSection::content($section);
+        $data = $this->content($section);
         $slides = CmsSection::heroSlides($data);
         $currentSlide = collect($slides)->firstWhere('id', $slide);
         abort_if($currentSlide === null, 404);
         $data['slides'] = array_values(array_filter($slides, fn (array $item): bool => $item['id'] !== $slide));
 
-        CmsSection::query()->updateOrCreate(
-            ['key' => $section],
-            ['data' => $data],
-        );
+        $this->saveSection($section, $data);
 
         if (is_string($currentSlide['image'] ?? null) && str_starts_with($currentSlide['image'], 'storage/cms/')) {
             Storage::disk('public')->delete(str_replace('storage/', '', $currentSlide['image']));
@@ -2034,7 +2066,7 @@ class AdminContentController extends Controller
 
         $request->validate($rules, [], $attributes);
 
-        $data = CmsSection::content($section);
+        $data = $this->content($section);
 
         foreach ($fields as $field) {
             $name = $field['name'];
@@ -2065,14 +2097,13 @@ class AdminContentController extends Controller
             $data[$name] = $request->input("fields.{$name}", '');
         }
 
-        CmsSection::query()->updateOrCreate(
-            ['key' => $section],
-            ['data' => $data],
-        );
+        $this->saveSection($section, $data);
 
-        return redirect()
-            ->route('admin.content.edit', ['section' => $section])
-            ->with('status', __('Konten berhasil disimpan.'));
+        $redirect = $section === 'about.vision'
+            ? redirect()->route('admin.content.vision-missions')
+            : redirect()->route('admin.content.edit', ['section' => $section]);
+
+        return $redirect->with('status', __('Konten berhasil disimpan.'));
     }
 
     /**
@@ -2102,7 +2133,7 @@ class AdminContentController extends Controller
 
         $request->validate($rules, [], $attributes);
 
-        $data = CmsSection::content($section);
+        $data = $this->content($section);
 
         foreach ($fields as $field) {
             $name = $field['name'];
@@ -2167,14 +2198,54 @@ class AdminContentController extends Controller
             array_keys($points),
         );
 
-        CmsSection::query()->updateOrCreate(
-            ['key' => $section],
-            ['data' => $data],
-        );
+        $this->saveSection($section, $data);
 
         return redirect()
             ->route('admin.content.edit', ['section' => $section])
             ->with('status', __('Konten Jangkauan Kami berhasil disimpan.'));
+    }
+
+    /**
+     * Get a section's content merged with its configured defaults.
+     *
+     * @return array<string, mixed>
+     */
+    private function content(string $section): array
+    {
+        return CmsSection::contentFor($section, $this->contentLocale());
+    }
+
+    /**
+     * Get the locale selected for CMS content editing.
+     */
+    private function contentLocale(): string
+    {
+        $locale = request()->session()->get('cms_content_locale', 'id');
+
+        return in_array($locale, ['id', 'en'], true) ? $locale : 'id';
+    }
+
+    /**
+     * Persist a section's content.
+     *
+     * @param  array<string, mixed>  $data
+     */
+    private function saveSection(string $section, array $data): void
+    {
+        if ($this->contentLocale() === 'en') {
+            $sharedData = CmsSection::contentFor($section, 'id');
+            $sharedData = CmsSection::syncSharedFields($sharedData, $data);
+
+            CmsSection::query()->updateOrCreate(
+                ['key' => $section],
+                ['data' => $sharedData],
+            );
+        }
+
+        CmsSection::query()->updateOrCreate(
+            ['key' => CmsSection::storageKey($section, $this->contentLocale())],
+            ['data' => $data],
+        );
     }
 
     /**

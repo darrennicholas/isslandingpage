@@ -13,7 +13,7 @@ class AdminUserSeeder extends Seeder
     public function run(): void
     {
         User::updateOrCreate(
-            ['email' => 'superadmin@medikalandingpage.test'],
+            ['email' => 'digmar@imimedika.com'],
             [
                 'name' => 'Developer',
                 'password' => 'developer',

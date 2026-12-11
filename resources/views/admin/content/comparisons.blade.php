@@ -4,8 +4,6 @@
 
 @section('content')
     @php
-        $publishedCount = collect($items)->where('status', 'published')->count();
-        $draftCount = collect($items)->where('status', 'draft')->count();
     @endphp
 
     <div class="mx-auto w-full max-w-[1200px]">
@@ -42,8 +40,6 @@
         <div class="mt-4 grid gap-3 sm:grid-cols-3">
             @foreach ([
                 ['label' => __('Total Kolom'), 'value' => count($items), 'icon' => 'layers'],
-                ['label' => __('Published'), 'value' => $publishedCount, 'icon' => 'check'],
-                ['label' => __('Draft'), 'value' => $draftCount, 'icon' => 'clock'],
             ] as $stat)
                 <div class="flex min-h-[82px] items-start justify-between gap-3 rounded-[11px] border border-[#E1E8E3] bg-white p-4">
                     <div>
@@ -74,7 +70,6 @@
                             <th class="px-4 py-3">{{ __('Pratinjau') }}</th>
                             <th class="px-4 py-3">{{ __('Nama Produk') }}</th>
                             <th class="px-4 py-3">{{ __('Deskripsi') }}</th>
-                            <th class="px-4 py-3">{{ __('Status') }}</th>
                             <th class="px-4 py-3 sm:px-5">{{ __('Diperbarui') }}</th>
                         </tr>
                     </thead>
@@ -129,13 +124,10 @@
                                     <p class="mt-0.5 text-[10px] text-[#8C9B94]">{{ $comparison['slug'] }}</p>
                                 </td>
                                 <td class="max-w-[320px] px-4 py-3.5 text-[#5F7068]"><span class="line-clamp-2">{{ $comparison['description'] ?: '—' }}</span></td>
-                                <td class="px-4 py-3.5">
-                                    <span class="inline-flex rounded-full px-2.5 py-1 text-[10px] font-bold {{ ($comparison['status'] ?? 'published') === 'published' ? 'bg-forest-50 text-forest-700' : 'bg-[#F2F5F3] text-[#6B7F77]' }}">{{ ($comparison['status'] ?? 'published') === 'published' ? __('Published') : __('Draft') }}</span>
-                                </td>
                                 <td class="px-4 py-3.5 text-[#8C9B94] sm:px-5">{{ $record?->updated_at?->translatedFormat('d M Y, H:i') ?? '—' }}</td>
                             </tr>
                         @empty
-                            <tr><td colspan="7" class="px-5 py-10 text-center text-xs text-[#7B8A83]">{{ __('Belum ada produk komparasi.') }}</td></tr>
+                            <tr><td colspan="6" class="px-5 py-10 text-center text-xs text-[#7B8A83]">{{ __('Belum ada produk komparasi.') }}</td></tr>
                         @endforelse
                     </tbody>
                 </table>

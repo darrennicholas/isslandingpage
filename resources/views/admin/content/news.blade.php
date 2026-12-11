@@ -5,21 +5,13 @@
 @section('content')
     @php
         $newsItems = \App\Models\CmsSection::newsItems($data);
-        $publishedCount = collect($newsItems)->where('status', 'published')->count();
-        $draftCount = collect($newsItems)->where('status', 'draft')->count();
-        $sectionStatus = $data['status'] ?? 'published';
     @endphp
 
     <div class="mx-auto w-full max-w-[1200px]">
         <div class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
             <div>
                 <p class="text-[10px] font-bold uppercase tracking-[0.12em] text-[#7B8A83]">{{ __('Pengaturan Konten / Beranda / Berita Terbaru') }}</p>
-                <div class="mt-1 flex flex-wrap items-center gap-2">
-                    <h1 class="text-[26px] font-extrabold tracking-[-0.03em] text-forest-950 sm:text-[30px]">{{ __('Berita Terbaru') }}</h1>
-                    <span class="inline-flex rounded-full px-2.5 py-1 text-[10px] font-bold {{ $sectionStatus === 'published' ? 'bg-forest-50 text-forest-700' : 'bg-[#F2F5F3] text-[#6B7F77]' }}">
-                        {{ $sectionStatus === 'published' ? __('Published') : __('Draft') }}
-                    </span>
-                </div>
+                <h1 class="mt-1 text-[26px] font-extrabold tracking-[-0.03em] text-forest-950 sm:text-[30px]">{{ __('Berita Terbaru') }}</h1>
             </div>
 
             <a href="{{ route('admin.content.news.create') }}" class="inline-flex h-10 shrink-0 items-center gap-2 rounded-[8px] bg-forest-700 px-4 text-[11px] font-bold text-white transition hover:bg-forest-800">
@@ -55,8 +47,6 @@
         <div class="mt-4 grid gap-3 sm:grid-cols-3">
             @foreach ([
                 ['label' => __('Total Berita'), 'value' => count($newsItems), 'icon' => 'newspaper'],
-                ['label' => __('Published'), 'value' => $publishedCount, 'icon' => 'check'],
-                ['label' => __('Draft'), 'value' => $draftCount, 'icon' => 'clock'],
             ] as $stat)
                 <div class="flex min-h-[82px] items-start justify-between gap-3 rounded-[11px] border border-[#E1E8E3] bg-white p-4">
                     <div>
@@ -83,7 +73,6 @@
                             <th class="px-4 py-3">{{ __('Judul') }}</th>
                             <th class="px-4 py-3">{{ __('Kategori / Tag') }}</th>
                             <th class="px-4 py-3">{{ __('Tanggal') }}</th>
-                            <th class="px-4 py-3 sm:px-5">{{ __('Status') }}</th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-[#EEF3F0]">
@@ -118,22 +107,13 @@
                                     <span class="inline-flex rounded-full bg-[#F4F7F5] px-2.5 py-1 text-[10px] font-semibold text-[#5F7068]">{{ $newsItem['tag'] ?: ($newsItem['category'] ?? '—') }}</span>
                                 </td>
                                 <td class="px-4 py-3.5 text-[#5F7068]">{{ $newsItem['date'] ?: '—' }}</td>
-                                <td class="px-4 py-3.5 sm:px-5">
-                                    <span class="inline-flex rounded-full px-2.5 py-1 text-[10px] font-bold {{ ($newsItem['status'] ?? 'published') === 'published' ? 'bg-forest-50 text-forest-700' : 'bg-[#F2F5F3] text-[#6B7F77]' }}">{{ ($newsItem['status'] ?? 'published') === 'published' ? __('Published') : __('Draft') }}</span>
-                                </td>
                             </tr>
                         @empty
-                            <tr><td colspan="7" class="px-5 py-10 text-center text-xs text-[#7B8A83]">{{ __('Belum ada berita. Pilih Tambah Data untuk membuat berita pertama.') }}</td></tr>
+                            <tr><td colspan="6" class="px-5 py-10 text-center text-xs text-[#7B8A83]">{{ __('Belum ada berita. Pilih Tambah Data untuk membuat berita pertama.') }}</td></tr>
                         @endforelse
                     </tbody>
                 </table>
             </div>
         </section>
-
-        <form method="POST" action="{{ route('admin.content.update', ['section' => $section]) }}" class="mt-4">
-            @csrf
-            @method('PUT')
-            <x-cms-status-actions :status="$sectionStatus" status-field="fields[status]" :cancel-url="route('admin.dashboard')" :preview-url="url('/')" />
-        </form>
     </div>
 @endsection

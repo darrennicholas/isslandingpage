@@ -3,6 +3,9 @@
 @section('title', __('Detail :label', ['label' => $item['label'] ?: __('Bundling Paket')]))
 
 @section('content')
+    @php
+        $discoverProductOptions = config('products.details', []);
+    @endphp
     <div class="mx-auto w-full max-w-[1100px]">
         <div class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
             <div>
@@ -180,7 +183,7 @@
 
             <section class="rounded-[11px] border border-[#E1E8E3] bg-white p-5 shadow-[0_2px_10px_-6px_rgba(11,51,39,0.15)] sm:p-6">
                 <h2 class="text-[15px] font-extrabold text-forest-950">{{ __('Produk Lainnya') }}</h2>
-                <p class="mt-1 text-[11px] leading-5 text-[#7B8A83]">{{ __('Judul section dan tautan daftar produk. Kartu produk mengikuti katalog otomatis.') }}</p>
+                <p class="mt-1 text-[11px] leading-5 text-[#7B8A83]">{{ __('Judul section, tautan daftar produk, dan pilihan produk yang tampil.') }}</p>
 
                 <div class="mt-5 grid gap-5 sm:grid-cols-2">
                     <div>
@@ -198,6 +201,48 @@
                     <div>
                         <label for="item-discover-link-url" class="block text-[12px] font-bold text-[#21362D]">{{ __('URL Tautan') }}</label>
                         <input id="item-discover-link-url" type="text" name="item[discover_link_url]" value="{{ old('item.discover_link_url', $item['discover_link_url'] ?? '') }}" placeholder="/produk#catalog" class="mt-2 h-11 w-full rounded-[9px] border border-[#DDE7E1] bg-white px-3.5 text-sm text-[#21362D] placeholder:text-[#9AA8A1] focus:border-forest-500 focus:outline-none focus:ring-2 focus:ring-forest-500/10">
+                    </div>
+                </div>
+
+                <div class="mt-8 border-t border-[#EEF3F0] pt-6">
+                    <h3 class="text-[12px] font-extrabold text-forest-950">{{ __('Pilih Produk Lainnya') }}</h3>
+                    <p class="mt-1 text-[11px] leading-5 text-[#7B8A83]">{{ __('Pilih maksimal tiga produk dari seluruh katalog. Kosongkan untuk memakai produk hemodialisis otomatis.') }}</p>
+
+                    <div class="mt-4 grid gap-4 sm:grid-cols-3">
+                        @for ($i = 1; $i <= 3; $i++)
+                            @php
+                                $selectedSlug = old("item.discover_product_{$i}", $item["discover_product_{$i}"] ?? '');
+                                $selectedProduct = $selectedSlug !== '' ? ($discoverProductOptions[$selectedSlug] ?? null) : null;
+                            @endphp
+                            <div>
+                                <label for="item-discover-product-{{ $i }}" class="block text-[11px] font-bold text-[#21362D]">{{ __('Produk') }} {{ $i }}</label>
+                                <select id="item-discover-product-{{ $i }}" name="item[discover_product_{{ $i }}]" data-discover-select="{{ $i }}" class="mt-1.5 h-10 w-full rounded-[7px] border border-[#DDE7E1] bg-white px-3 text-sm text-[#21362D] focus:border-forest-500 focus:outline-none focus:ring-2 focus:ring-forest-500/10">
+                                    <option value="">— {{ __('Tidak dipilih') }} —</option>
+                                    @foreach ($discoverProductOptions as $slug => $product)
+                                        <option value="{{ $slug }}" data-image="{{ asset($product['image']) }}" data-name="{{ $product['name'] }}" data-description="{{ $product['description'] }}" @selected($selectedSlug === $slug)>{{ $product['name'] }} — {{ $product['category'] }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
+                        @endfor
+                    </div>
+
+                    <div class="mt-4 grid gap-4 sm:grid-cols-3">
+                        @for ($i = 1; $i <= 3; $i++)
+                            @php
+                                $selectedSlug = old("item.discover_product_{$i}", $item["discover_product_{$i}"] ?? '');
+                                $selectedProduct = $selectedSlug !== '' ? ($discoverProductOptions[$selectedSlug] ?? null) : null;
+                            @endphp
+                            <div class="overflow-hidden rounded-[9px] border border-[#E1E8E3] bg-white" data-discover-preview="{{ $i }}">
+                                <div class="relative grid aspect-[4/3] place-items-center bg-[#F5F8F6] p-3">
+                                    <img src="{{ $selectedProduct ? asset($selectedProduct['image']) : '' }}" alt="{{ $selectedProduct['name'] ?? '' }}" class="max-h-full max-w-full object-contain {{ $selectedProduct ? '' : 'hidden' }}" data-discover-image>
+                                    <span class="text-[10px] font-semibold text-[#8C9B94] {{ $selectedProduct ? 'hidden' : '' }}" data-discover-empty>{{ __('Belum dipilih') }}</span>
+                                </div>
+                                <div class="p-3">
+                                    <p class="text-[11px] font-bold text-forest-950" data-discover-name>{{ $selectedProduct['name'] ?? '' }}</p>
+                                    <p class="mt-1 line-clamp-2 text-[10px] leading-4 text-[#7B8A83]" data-discover-description>{{ $selectedProduct['description'] ?? '' }}</p>
+                                </div>
+                            </div>
+                        @endfor
                     </div>
                 </div>
 
@@ -230,6 +275,34 @@
             const previewUrl = URL.createObjectURL(file);
             document.querySelectorAll('[data-bundle-detail-logo-preview]').forEach((image) => {
                 image.src = previewUrl;
+            });
+        });
+
+        document.querySelectorAll('[data-discover-select]').forEach((select) => {
+            select.addEventListener('change', () => {
+                const preview = document.querySelector(`[data-discover-preview="${select.dataset.discoverSelect}"]`);
+                if (!preview) return;
+
+                const option = select.selectedOptions[0];
+                const image = preview.querySelector('[data-discover-image]');
+                const empty = preview.querySelector('[data-discover-empty]');
+                const name = preview.querySelector('[data-discover-name]');
+                const description = preview.querySelector('[data-discover-description]');
+
+                if (!select.value) {
+                    image.classList.add('hidden');
+                    empty.classList.remove('hidden');
+                    name.textContent = '';
+                    description.textContent = '';
+                    return;
+                }
+
+                image.src = option.dataset.image;
+                image.alt = option.dataset.name;
+                image.classList.remove('hidden');
+                empty.classList.add('hidden');
+                name.textContent = option.dataset.name;
+                description.textContent = option.dataset.description;
             });
         });
     </script>

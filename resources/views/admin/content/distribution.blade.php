@@ -71,9 +71,11 @@
                         </div>
                     </div>
 
-                    <div class="mt-5 flex flex-wrap items-center gap-2 border-b border-[#EEF3F0] pb-3">
-                        <span class="rounded-[7px] bg-forest-700 px-3 py-2 text-[11px] font-bold text-white">{{ __('Bahasa Indonesia') }}</span>
-                        <span class="text-[10px] text-[#8C9B94]">{{ __('Konten mengikuti data landing page.') }}</span>
+                    <div class="mt-5 flex flex-wrap items-center gap-3 border-b border-[#EEF3F0] pb-3">
+                        <div class="inline-flex w-fit rounded-[9px] bg-[#EDF4F0] p-1" role="tablist" aria-label="Bahasa konten">
+                            <a href="{{ route('admin.content-language', 'id') }}" role="tab" aria-selected="{{ session('cms_content_locale', 'id') === 'id' ? 'true' : 'false' }}" class="rounded-[8px] px-4 py-2.5 text-[13px] font-bold transition {{ session('cms_content_locale', 'id') === 'id' ? 'bg-forest-700 text-white shadow-[0_3px_10px_-4px_rgba(27,115,85,0.55)]' : 'text-[#5F7068] hover:bg-white/80 hover:text-forest-800' }}">Bahasa Indonesia <span class="{{ session('cms_content_locale', 'id') === 'id' ? 'text-green-200' : 'text-red-500' }}">*</span></a>
+                            <a href="{{ route('admin.content-language', 'en') }}" role="tab" aria-selected="{{ session('cms_content_locale', 'id') === 'en' ? 'true' : 'false' }}" class="rounded-[8px] px-4 py-2.5 text-[13px] font-bold transition {{ session('cms_content_locale', 'id') === 'en' ? 'bg-forest-700 text-white shadow-[0_3px_10px_-4px_rgba(27,115,85,0.55)]' : 'text-[#5F7068] hover:bg-white/80 hover:text-forest-800' }}">Bahasa Inggris</a>
+                        </div>
                     </div>
 
                     <div class="mt-5 space-y-5">

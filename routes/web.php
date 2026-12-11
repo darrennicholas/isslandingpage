@@ -19,6 +19,14 @@ Route::prefix('admin')->name('admin.')->group(function () {
     });
 
     Route::middleware(['auth', 'admin'])->group(function () {
+        Route::get('language/{locale}', function (string $locale) {
+            abort_unless(in_array($locale, ['id', 'en'], true), 404);
+
+            session(['cms_content_locale' => $locale]);
+
+            return redirect()->back();
+        })->name('content-language');
+
         Route::get('/', [AdminDashboardController::class, 'index'])->name('dashboard');
         Route::get('pengguna', [AdminDashboardController::class, 'users'])->name('users');
         Route::get('media', [AdminMediaController::class, 'index'])->defaults('section', 'media.library')->name('media.index');
@@ -50,6 +58,7 @@ Route::prefix('admin')->name('admin.')->group(function () {
         Route::get('konten/publications/{item}/edit', [AdminContentController::class, 'editPublication'])->whereNumber('item')->name('content.publication.edit');
         Route::put('konten/publications/{item}', [AdminContentController::class, 'updatePublication'])->whereNumber('item')->name('content.publication.update');
         Route::delete('konten/publications/{item}', [AdminContentController::class, 'deletePublication'])->whereNumber('item')->name('content.publication.destroy');
+        Route::get('konten/visi-misi', [AdminContentController::class, 'visionMissions'])->name('content.vision-missions');
         Route::get('konten/{section}', [AdminContentController::class, 'edit'])->name('content.edit');
         Route::put('konten/{section}', [AdminContentController::class, 'update'])->name('content.update');
         Route::get('konten/home.categories/create', [AdminContentController::class, 'createCategory'])->name('content.category.create');
@@ -121,8 +130,17 @@ Route::get('/bundling/{item}', function (int $item) {
     $products = collect(config('products.details'))
         ->filter(fn (array $product): bool => $product['category'] === 'Hemodialisa');
     $featuredProduct = config('products.details.mk-hd2');
+    $allProducts = collect(config('products.details'));
+    $selectedDiscoverProducts = collect([1, 2, 3])
+        ->map(fn (int $index): string => (string) ($bundle["discover_product_{$index}"] ?? ''))
+        ->filter(fn (string $slug): bool => $allProducts->has($slug))
+        ->unique()
+        ->values();
+    $discoverProducts = $selectedDiscoverProducts->isNotEmpty()
+        ? $selectedDiscoverProducts->mapWithKeys(fn (string $slug): array => [$slug => $allProducts[$slug]])
+        : $products;
 
-    return view('bundle-show', compact('bundle', 'featuredProduct', 'products'));
+    return view('bundle-show', compact('bundle', 'featuredProduct', 'products', 'discoverProducts'));
 })->whereNumber('item')->name('bundle.show');
 
 Route::get('/berita', function () {

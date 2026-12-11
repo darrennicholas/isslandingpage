@@ -6,10 +6,10 @@
     <div class="mx-auto w-full max-w-[900px]">
         <div class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
             <div>
-                <p class="text-[10px] font-bold uppercase tracking-[0.12em] text-[#7B8A83]">{{ __('Konten Landing Page / Tentang / Misi / :action', ['action' => $isCreating ? __('Tambah Data') : __('Edit')]) }}</p>
+                <p class="text-[10px] font-bold uppercase tracking-[0.12em] text-[#7B8A83]">{{ __('Konten Landing Page / Tentang / Visi & Misi / :action', ['action' => $isCreating ? __('Tambah Data') : __('Edit')]) }}</p>
                 <h1 class="mt-1 text-[26px] font-extrabold tracking-[-0.03em] text-forest-950 sm:text-[30px]">{{ $isCreating ? __('Tambah Butir Misi') : __('Ubah Butir Misi') }}</h1>
             </div>
-            <a href="{{ route('admin.content.edit', ['section' => $section]) }}" class="inline-flex h-10 items-center gap-2 rounded-[8px] border border-[#DDE7E1] bg-white px-3.5 text-[11px] font-bold text-[#4B5B54] transition hover:bg-[#F5F8F6]">
+            <a href="{{ route('admin.content.vision-missions') }}" class="inline-flex h-10 items-center gap-2 rounded-[8px] border border-[#DDE7E1] bg-white px-3.5 text-[11px] font-bold text-[#4B5B54] transition hover:bg-[#F5F8F6]">
                 <x-icon name="arrow-right" class="h-3.5 w-3.5 rotate-180" />
                 {{ __('Kembali ke daftar') }}
             </a>
@@ -62,7 +62,7 @@
                     <x-cms-status-actions
                         :status="$item['status'] ?? 'draft'"
                         status-field="item[status]"
-                        :cancel-url="route('admin.content.edit', ['section' => $section])"
+                        :cancel-url="route('admin.content.vision-missions')"
                         :preview-url="url('/tentang-kami')"
                     />
                 </div>

@@ -15,7 +15,7 @@ class AdminSeoController extends Controller
      */
     public function index(Request $request): View
     {
-        $data = CmsSection::content('seo.metas');
+        $data = CmsSection::contentFor('seo.metas', $this->contentLocale());
         $items = CmsSection::seoMetas($data);
         $activePage = (string) $request->query('page', $items[0]['page'] ?? 'home');
         $active = collect($items)->firstWhere('page', $activePage) ?? ($items[0] ?? null);
@@ -28,7 +28,7 @@ class AdminSeoController extends Controller
      */
     public function update(Request $request): RedirectResponse
     {
-        $data = CmsSection::content('seo.metas');
+        $data = CmsSection::contentFor('seo.metas', $this->contentLocale());
         $items = CmsSection::seoMetas($data);
 
         $request->validate([
@@ -61,10 +61,23 @@ class AdminSeoController extends Controller
             ->all();
 
         $data['items'] = $items;
-        CmsSection::query()->updateOrCreate(['key' => 'seo.metas'], ['data' => $data]);
+        CmsSection::query()->updateOrCreate(
+            ['key' => CmsSection::storageKey('seo.metas', $this->contentLocale())],
+            ['data' => $data],
+        );
 
         return redirect()
             ->route('admin.seo.index', ['page' => $page])
             ->with('status', __('Pengaturan SEO berhasil disimpan.'));
+    }
+
+    /**
+     * Get the locale selected for CMS content editing.
+     */
+    private function contentLocale(): string
+    {
+        $locale = request()->session()->get('cms_content_locale', 'id');
+
+        return in_array($locale, ['id', 'en'], true) ? $locale : 'id';
     }
 }

@@ -7,8 +7,6 @@
         $isHeroSection = $section === 'home.hero';
         $heroSlides = $isHeroSection ? \App\Models\CmsSection::heroSlides($data) : [];
         $heroSlideCount = count($heroSlides);
-        $publishedCount = collect($heroSlides)->where('status', 'published')->count();
-        $draftCount = collect($heroSlides)->where('status', 'draft')->count();
         $fieldGroups = $isHeroSection
             ? [['id' => null, 'label' => __('Konten Utama'), 'description' => __('Teks dan tombol yang tampil di area utama beranda.'), 'fields' => collect($config['fields'])->reject(fn ($field) => str_starts_with($field['name'], 'slide_'))->reject(fn ($field) => $field['name'] === 'status')->values()]]
             : [['label' => null, 'description' => null, 'fields' => collect($config['fields'])->reject(fn ($field) => $field['name'] === 'status')->values()]];
@@ -60,8 +58,6 @@
             <div class="mt-4 grid gap-3 sm:grid-cols-3">
                 @foreach ([
                     ['label' => __('Total Slide'), 'value' => $heroSlideCount, 'icon' => 'image'],
-                    ['label' => __('Published'), 'value' => $publishedCount, 'icon' => 'check'],
-                    ['label' => __('Draft'), 'value' => $draftCount, 'icon' => 'clock'],
                 ] as $stat)
                     <div class="flex min-h-[82px] items-start justify-between gap-3 rounded-[11px] border border-[#E1E8E3] bg-white p-4">
                         <div>
@@ -87,7 +83,6 @@
                                 <th class="px-4 py-3">{{ __('Pratinjau gambar') }}</th>
                                 <th class="px-4 py-3">{{ __('Alt text') }}</th>
                                 <th class="px-4 py-3">{{ __('Posisi gambar') }}</th>
-                                <th class="px-4 py-3 sm:px-5">{{ __('Status') }}</th>
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-[#EEF3F0]">
@@ -117,12 +112,9 @@
                                     </td>
                                     <td class="max-w-[260px] truncate px-4 py-3.5 text-[#5F7068]">{{ $slideItem['alt'] ?: '—' }}</td>
                                     <td class="px-4 py-3.5 text-[#5F7068]">{{ $slideItem['position'] ?: 'center' }}</td>
-                                    <td class="px-4 py-3.5 sm:px-5">
-                                        <span class="inline-flex rounded-full px-2.5 py-1 text-[10px] font-bold {{ $slideItem['status'] === 'published' ? 'bg-forest-50 text-forest-700' : 'bg-[#F2F5F3] text-[#6B7F77]' }}">{{ $slideItem['status'] === 'published' ? __('Published') : __('Draft') }}</span>
-                                    </td>
                                 </tr>
                             @empty
-                                <tr><td colspan="6" class="px-5 py-10 text-center text-xs text-[#7B8A83]">{{ __('Belum ada slide banner. Pilih Tambah Data untuk membuat slide pertama.') }}</td></tr>
+                                <tr><td colspan="5" class="px-5 py-10 text-center text-xs text-[#7B8A83]">{{ __('Belum ada slide banner. Pilih Tambah Data untuk membuat slide pertama.') }}</td></tr>
                             @endforelse
                         </tbody>
                     </table>

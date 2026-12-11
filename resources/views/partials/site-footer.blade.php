@@ -3,6 +3,9 @@
         $contactInfo = \App\Models\CmsSection::content('contact.info');
         $contactSocial = \App\Models\CmsSection::content('contact.social');
         $globalContact = \App\Models\CmsSection::content('home.cta');
+        if (($globalContact['status'] ?? 'published') !== 'published') {
+            $globalContact = [];
+        }
         $mapLatitude = trim((string) ($contactSocial['map_latitude'] ?? ''));
         $mapLongitude = trim((string) ($contactSocial['map_longitude'] ?? ''));
         $mapQuery = ($mapLatitude !== '' && $mapLongitude !== '')

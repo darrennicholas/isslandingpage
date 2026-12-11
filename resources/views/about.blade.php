@@ -40,7 +40,7 @@
 
     {{-- Profil Perusahaan --}}
     @if (($aboutProfile['status'] ?? 'published') === 'published')
-        <section class="bg-white pb-16 pt-5 lg:pb-20 lg:pt-6" aria-labelledby="profile-title">
+    <section class="bg-white pb-16 pt-5 lg:pb-20 lg:pt-6" aria-labelledby="profile-title">
             <div class="mx-auto w-full max-w-[1342px] px-6 lg:px-8">
                 <div class="grid items-start gap-10 lg:grid-cols-[minmax(0,1fr)_494px] lg:gap-16">
                     <div>
@@ -71,7 +71,7 @@
                     @endif
                 </div>
             </div>
-        </section>
+    </section>
     @endif
 
     {{-- Tonggak Sejarah --}}
@@ -177,21 +177,5 @@
     @endif
 
     {{-- CTA --}}
-    <section class="bg-[#004961] text-white" aria-labelledby="cta-title">
-        <div class="mx-auto flex w-full max-w-[1466px] flex-col gap-8 px-5 py-16 sm:px-6 lg:min-h-[317px] lg:flex-row lg:items-center lg:justify-between lg:px-8 lg:py-20">
-            <h2 id="cta-title" class="max-w-[620px] font-serif text-[2.15rem] font-medium leading-[1.15] sm:text-[2.6rem]">
-                {{ __('Butuh solusi alat') }}<br class="hidden sm:block">{{ __(' kesehatan untuk fasilitas') }}<br class="hidden sm:block">{{ __(' Anda?') }}
-            </h2>
-
-            <div class="flex shrink-0 flex-wrap gap-3">
-                <a href="https://wa.me/6281113910912" target="_blank" rel="noopener noreferrer" class="inline-flex h-[52px] items-center justify-center gap-2 rounded-[2px] bg-[#99E0FF] px-6 text-sm font-semibold text-[#0A303E] transition hover:bg-[#b8ebff]">
-                    <x-icon name="whatsapp" class="h-4 w-4" />
-                    {{ __('WhatsApp') }}
-                </a>
-                <a href="{{ url('/#kontak') }}" class="inline-flex h-[52px] items-center justify-center rounded-[2px] border border-white/70 px-7 text-sm font-semibold text-white transition hover:bg-white/10">
-                    {{ __('Kontak') }}
-                </a>
-            </div>
-        </div>
-    </section>
+    @include('partials.site-cta')
 @endsection

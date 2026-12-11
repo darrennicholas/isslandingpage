@@ -5,8 +5,6 @@
 @section('content')
     @php
         $bundleItems = \App\Models\CmsSection::bundleItems($data);
-        $publishedCount = collect($bundleItems)->where('status', 'published')->count();
-        $draftCount = collect($bundleItems)->where('status', 'draft')->count();
         $sectionStatus = $data['status'] ?? 'published';
     @endphp
 
@@ -14,10 +12,7 @@
         <div class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
             <div>
                 <p class="text-[10px] font-bold uppercase tracking-[0.12em] text-[#7B8A83]">{{ __('Konten Landing Page / Produk / Bundling Paket') }}</p>
-                <div class="mt-1 flex flex-wrap items-center gap-2">
-                    <h1 class="text-[26px] font-extrabold tracking-[-0.03em] text-forest-950 sm:text-[30px]">{{ __('Bundling Paket') }}</h1>
-                    <span class="inline-flex rounded-full px-2.5 py-1 text-[10px] font-bold {{ $sectionStatus === 'published' ? 'bg-forest-50 text-forest-700' : 'bg-[#F2F5F3] text-[#6B7F77]' }}">{{ $sectionStatus === 'published' ? __('Published') : __('Draft') }}</span>
-                </div>
+                <h1 class="mt-1 text-[26px] font-extrabold tracking-[-0.03em] text-forest-950 sm:text-[30px]">{{ __('Bundling Paket') }}</h1>
             </div>
 
             <a href="{{ route('admin.content.bundle.create') }}" class="inline-flex h-10 shrink-0 items-center gap-2 rounded-[8px] bg-forest-700 px-4 text-[11px] font-bold text-white transition hover:bg-forest-800">
@@ -51,8 +46,6 @@
         <div class="mt-4 grid gap-3 sm:grid-cols-3">
             @foreach ([
                 ['label' => __('Total Bundling'), 'value' => count($bundleItems), 'icon' => 'package'],
-                ['label' => __('Published'), 'value' => $publishedCount, 'icon' => 'check'],
-                ['label' => __('Draft'), 'value' => $draftCount, 'icon' => 'clock'],
             ] as $stat)
                 <div class="flex min-h-[82px] items-start justify-between gap-3 rounded-[11px] border border-[#E1E8E3] bg-white p-4">
                     <div>
@@ -78,7 +71,6 @@
                             <th class="px-4 py-3">{{ __('Pratinjau Gambar') }}</th>
                             <th class="px-4 py-3">{{ __('Judul') }}</th>
                             <th class="px-4 py-3">{{ __('Deskripsi') }}</th>
-                            <th class="px-4 py-3 sm:px-5">{{ __('Status') }}</th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-[#EEF3F0]">
@@ -86,9 +78,6 @@
                             <tr>
                                 <td class="px-4 py-3.5 sm:px-5">
                                     <div class="flex items-center gap-1.5">
-                                        <a href="{{ route('admin.content.bundle.detail.edit', ['item' => $bundle['id']]) }}" title="{{ __('Edit detail bundling :title', ['title' => $bundle['label']]) }}" aria-label="{{ __('Edit detail bundling :title', ['title' => $bundle['label']]) }}" class="grid h-8 w-8 place-items-center rounded-[7px] bg-forest-50 text-forest-700 transition hover:bg-forest-100 focus:outline-none focus:ring-2 focus:ring-forest-500/30">
-                                            <x-icon name="eye" class="h-4 w-4" />
-                                        </a>
                                         <a href="{{ route('admin.content.bundle.edit', ['item' => $bundle['id']]) }}" title="{{ __('Edit bundling :title', ['title' => $bundle['label']]) }}" aria-label="{{ __('Edit bundling :title', ['title' => $bundle['label']]) }}" class="grid h-8 w-8 place-items-center rounded-[7px] bg-forest-50 text-forest-700 transition hover:bg-forest-100 focus:outline-none focus:ring-2 focus:ring-forest-500/30">
                                             <x-icon name="pencil" class="h-4 w-4" />
                                         </a>
@@ -111,12 +100,9 @@
                                 </td>
                                 <td class="max-w-[260px] px-4 py-3.5 font-bold text-[#21362D]"><span class="line-clamp-2">{{ $bundle['label'] ?? '—' }}</span></td>
                                 <td class="max-w-[320px] px-4 py-3.5 text-[#5F7068]"><span class="line-clamp-2">{{ $bundle['description'] ?? '—' }}</span></td>
-                                <td class="px-4 py-3.5 sm:px-5">
-                                    <span class="inline-flex rounded-full px-2.5 py-1 text-[10px] font-bold {{ ($bundle['status'] ?? 'published') === 'published' ? 'bg-forest-50 text-forest-700' : 'bg-[#F2F5F3] text-[#6B7F77]' }}">{{ ($bundle['status'] ?? 'published') === 'published' ? __('Published') : __('Draft') }}</span>
-                                </td>
                             </tr>
                         @empty
-                            <tr><td colspan="6" class="px-5 py-10 text-center text-xs text-[#7B8A83]">{{ __('Belum ada bundling paket. Pilih Tambah Data untuk membuat bundling pertama.') }}</td></tr>
+                            <tr><td colspan="5" class="px-5 py-10 text-center text-xs text-[#7B8A83]">{{ __('Belum ada bundling paket. Pilih Tambah Data untuk membuat bundling pertama.') }}</td></tr>
                         @endforelse
                     </tbody>
                 </table>

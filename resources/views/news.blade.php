@@ -94,8 +94,8 @@
                         <a href="{{ route('news.show', $highlight['slug']) }}" class="group flex flex-col overflow-hidden rounded-[2px] border border-[#DFE6E8] bg-white transition hover:border-[#9DD6DE] hover:shadow-[0_12px_30px_-24px_rgba(10,48,62,0.35)] sm:flex-row">
                             <img src="{{ asset($highlight['image']) }}" alt="{{ $highlight['title'] }}" class="h-[180px] w-full shrink-0 object-cover object-top transition duration-300 group-hover:scale-[1.02] sm:h-[148px] sm:w-[42%]">
                             <div class="flex flex-col justify-center p-4">
-                                <p class="text-[8px] font-bold uppercase tracking-[0.12em] text-[#1B84A3]">{{ $highlight['category'] }} &middot; {{ $highlight['tag'] }}</p>
-                                <h3 class="mt-2 font-serif text-[15px] font-medium leading-[1.35] text-[#0A303E]">{{ $highlight['title'] }}</h3>
+                                <p class="text-[8px] font-bold uppercase tracking-[0.12em] text-[#1B84A3]">{{ __($highlight['category']) }} &middot; {{ __($highlight['tag']) }}</p>
+                                <h3 class="mt-2 font-serif text-[15px] font-medium leading-[1.35] text-[#0A303E]">{{ __($highlight['title']) }}</h3>
                                 <span class="mt-3 inline-flex items-center gap-2 text-[10px] font-semibold text-[#1B84A3]">
                                     {{ __('Baca Selengkapnya') }}
                                     <x-icon name="arrow-up-right" class="h-3 w-3" />
@@ -149,15 +149,15 @@
                                 @if (! empty($publication['image']))
                                     <img src="{{ asset($publication['image']) }}" alt="{{ $publication['title'] }}" class="h-full w-full object-cover object-top transition duration-300 group-hover:scale-[1.02]" loading="lazy">
                                 @endif
-                                <span class="absolute left-3 top-3 rounded-[2px] bg-[#1B84A3] px-2 py-1 text-[8px] font-bold uppercase tracking-[0.1em] text-white">{{ $publication['category'] }}</span>
+                                <span class="absolute left-3 top-3 rounded-[2px] bg-[#1B84A3] px-2 py-1 text-[8px] font-bold uppercase tracking-[0.1em] text-white">{{ __($publication['category']) }}</span>
                                 <span class="absolute right-3 top-3 grid h-6 w-6 place-items-center rounded-[2px] bg-white/90 text-[#1B84A3]">
                                     <x-icon name="arrow-up-right" class="h-3 w-3" />
                                 </span>
                             </div>
                             <div class="p-4">
-                                <p class="text-[9px] font-medium text-[#8CA2AA]">{{ $publication['date'] }} &middot; {{ $publication['tag'] }}</p>
-                                <h3 class="mt-2 font-serif text-[1.1rem] font-medium leading-[1.35] text-[#0A303E]">{{ $publication['title'] }}</h3>
-                                <p class="mt-2 text-[11px] leading-5 text-[#5B6B70]">{{ $publication['excerpt'] }}</p>
+                                <p class="text-[9px] font-medium text-[#8CA2AA]">{{ __($publication['date']) }} &middot; {{ __($publication['tag']) }}</p>
+                                <h3 class="mt-2 font-serif text-[1.1rem] font-medium leading-[1.35] text-[#0A303E]">{{ __($publication['title']) }}</h3>
+                                <p class="mt-2 text-[11px] leading-5 text-[#5B6B70]">{{ __($publication['excerpt']) }}</p>
                                 <a href="{{ route('news.show', $publication['slug']) }}" class="mt-4 flex items-center justify-between gap-3 border-t border-[#ECF0F1] pt-3 text-[10px] font-semibold text-[#1B84A3] transition hover:text-[#0A303E]">
                                     {{ __('Baca Selengkapnya') }}
                                     <x-icon name="arrow-up-right" class="h-3.5 w-3.5" />
@@ -172,20 +172,5 @@
     @endif
 
     {{-- CTA --}}
-    <section class="bg-[#004961] text-white" aria-labelledby="cta-title">
-        <div class="mx-auto flex w-full max-w-[1466px] flex-col gap-8 px-5 py-14 sm:px-6 lg:flex-row lg:items-center lg:justify-between lg:px-8 lg:py-16">
-            <h2 id="cta-title" class="max-w-[620px] font-serif text-[2rem] font-medium leading-[1.15] sm:text-[2.45rem]">
-                {{ __('Butuh solusi alat') }}<br class="hidden sm:block">{{ __(' kesehatan untuk fasilitas') }}<br class="hidden sm:block">{{ __(' Anda?') }}
-            </h2>
-            <div class="flex shrink-0 flex-wrap gap-3">
-                <a href="https://wa.me/6281113910912" target="_blank" rel="noopener noreferrer" class="inline-flex h-[52px] items-center justify-center gap-2 rounded-[2px] bg-[#99E0FF] px-6 text-sm font-semibold text-[#0A303E] transition hover:bg-[#b8ebff]">
-                    <x-icon name="whatsapp" class="h-4 w-4" />
-                    {{ __('WhatsApp') }}
-                </a>
-                <a href="{{ url('/#kontak') }}" class="inline-flex h-[52px] items-center justify-center rounded-[2px] border border-white/70 px-7 text-sm font-semibold text-white transition hover:bg-white/10">
-                    {{ __('Kontak') }}
-                </a>
-            </div>
-        </div>
-    </section>
+    @include('partials.site-cta')
 @endsection

@@ -183,10 +183,6 @@
                         <x-icon name="search" class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#7C9299]" />
                         <input type="search" data-product-search placeholder="{{ __('Search by product name') }}" class="h-10 w-full rounded-[2px] border border-[#D5DEE0] bg-white pl-9 pr-3 text-[11px] text-[#0A303E] placeholder:text-[#8CA2AA] focus:border-[#1B84A3] focus:outline-none sm:w-[240px]">
                     </label>
-                    <button type="button" class="inline-flex h-10 items-center justify-center gap-2 rounded-[2px] border border-[#D5DEE0] bg-white px-4 text-[11px] font-semibold text-[#0A303E]">
-                        {{ __('Sort: Featured') }}
-                        <x-icon name="chevron-down" class="h-3.5 w-3.5" />
-                    </button>
                 </div>
             </div>
 
@@ -259,10 +255,6 @@
                             <x-icon name="search" class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#7C9299]" />
                             <input type="text" placeholder="{{ __('Search by services or brand') }}" class="h-10 w-full rounded-[2px] border border-[#D5DEE0] bg-white pl-9 pr-3 text-[11px] text-[#0A303E] placeholder:text-[#8CA2AA] focus:border-[#1B84A3] focus:outline-none sm:w-[240px]">
                         </label>
-                        <button type="button" class="inline-flex h-10 items-center justify-center gap-2 rounded-[2px] border border-[#D5DEE0] bg-white px-4 text-[11px] font-semibold text-[#0A303E]">
-                            {{ __('Sort: Featured') }}
-                            <x-icon name="chevron-down" class="h-3.5 w-3.5" />
-                        </button>
                     </div>
                 </div>
 
@@ -457,20 +449,5 @@
     @endif
 
     {{-- CTA --}}
-    <section class="bg-[#004961] text-white" aria-labelledby="cta-title">
-        <div class="mx-auto flex w-full max-w-[1466px] flex-col gap-8 px-5 py-14 sm:px-6 lg:flex-row lg:items-center lg:justify-between lg:px-8 lg:py-16">
-            <h2 id="cta-title" class="max-w-[620px] font-serif text-[2rem] font-medium leading-[1.15] sm:text-[2.45rem]">
-                {{ __('Butuh solusi alat') }}<br class="hidden sm:block">{{ __(' kesehatan untuk fasilitas') }}<br class="hidden sm:block">{{ __(' Anda?') }}
-            </h2>
-            <div class="flex shrink-0 flex-wrap gap-3">
-                <a href="https://wa.me/6281113910912" target="_blank" rel="noopener noreferrer" class="inline-flex h-[52px] items-center justify-center gap-2 rounded-[2px] bg-[#99E0FF] px-6 text-sm font-semibold text-[#0A303E] transition hover:bg-[#b8ebff]">
-                    <x-icon name="whatsapp" class="h-4 w-4" />
-                    {{ __('WhatsApp') }}
-                </a>
-                <a href="{{ url('/#kontak') }}" class="inline-flex h-[52px] items-center justify-center rounded-[2px] border border-white/70 px-7 text-sm font-semibold text-white transition hover:bg-white/10">
-                    {{ __('Kontak') }}
-                </a>
-            </div>
-        </div>
-    </section>
+    @include('partials.site-cta')
 @endsection

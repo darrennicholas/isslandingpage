@@ -84,7 +84,7 @@
         </div>
     </section>
 
-    @if ($products->isNotEmpty())
+    @if ($discoverProducts->isNotEmpty())
         <section id="discover-more" class="bg-[#F4F7F4] py-14 lg:py-20" aria-labelledby="discover-title">
             <div class="mx-auto w-full max-w-[1100px] px-6 lg:px-8">
                 <div class="flex items-end justify-between gap-4">
@@ -95,7 +95,7 @@
                     <a href="{{ url($bundle['discover_link_url'] ?: route('products').'#catalog') }}" class="shrink-0 text-[10px] font-semibold text-[#168C79] underline underline-offset-4">{{ __($bundle['discover_link_label'] ?: 'Jelajahi Semua Produk') }} ↗</a>
                 </div>
                 <div class="mt-7 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-                    @foreach ($products as $slug => $product)
+                    @foreach ($discoverProducts as $slug => $product)
                         <article class="overflow-hidden rounded-[4px] border border-[#DFE6E8] bg-white">
                             <a href="{{ route('product.show', $slug) }}" class="relative block aspect-[4/3] bg-[#EEF6F1] p-5">
                                 <span class="absolute left-3 top-3 rounded-sm bg-white px-2.5 py-1 text-[9px] font-semibold text-[#31544D]">{{ __($product['category']) }}</span>
@@ -113,4 +113,7 @@
             </div>
         </section>
     @endif
+
+    {{-- CTA --}}
+    @include('partials.site-cta')
 @endsection

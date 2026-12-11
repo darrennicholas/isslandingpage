@@ -33,10 +33,32 @@ class CmsSection extends Model
      */
     public static function content(string $key): array
     {
+        return static::contentFor($key, app()->getLocale() === 'en' ? 'en' : 'id');
+    }
+
+    /**
+     * Get a section's content for a specific locale.
+     *
+     * @return array<string, mixed>
+     */
+    public static function contentFor(string $key, string $locale = 'id'): array
+    {
         $sections = config('cms.sections', []);
         $defaults = $sections[$key]['defaults'] ?? [];
-        $stored = static::query()->where('key', $key)->first()?->data ?? [];
+
+        if ($locale === 'en') {
+            $defaults = static::translateDefaults($defaults);
+        }
+
+        $stored = static::query()->where('key', static::storageKey($key, $locale))->first()?->data ?? [];
         $content = array_replace($defaults, $stored);
+
+        if ($key === 'home.hero' && trim((string) ($content['headline'] ?? '')) === '') {
+            $content['headline'] = collect([1, 2, 3, 4])
+                ->map(fn (int $line): string => trim((string) ($content["heading_line_{$line}"] ?? '')))
+                ->filter()
+                ->implode("\n");
+        }
 
         if (isset($content['points']) && is_array($content['points'])) {
             $usedSlugs = [];
@@ -59,6 +81,11 @@ class CmsSection extends Model
                 ->all();
         }
 
+        if ($locale === 'en') {
+            $sharedContent = static::query()->where('key', $key)->first()?->data ?? [];
+            $content = static::syncSharedFields($content, $sharedContent);
+        }
+
         if ($key === 'home.categories' && ! array_key_exists('cards', $stored) && isset($stored['card_1_title'])) {
             $content['cards'] = collect([1, 2, 3])
                 ->map(fn (int $index): array => [
@@ -72,6 +99,144 @@ class CmsSection extends Model
         }
 
         return $content;
+    }
+
+    /**
+     * Copy shared, non-localized fields from the Indonesian content.
+     *
+     * @param  array<string, mixed>  $localized
+     * @param  array<string, mixed>  $shared
+     * @return array<string, mixed>
+     */
+    public static function syncSharedFields(array $localized, array $shared): array
+    {
+        foreach ($localized as $key => $value) {
+            if (static::isSharedFieldKey((string) $key)) {
+                if (array_key_exists($key, $shared)) {
+                    $localized[$key] = $shared[$key];
+                }
+
+                continue;
+            }
+
+            if (! is_array($value) || ! is_array($shared[$key] ?? null)) {
+                continue;
+            }
+
+            if (array_is_list($value) && array_is_list($shared[$key])) {
+                foreach ($value as $index => $item) {
+                    if (! is_array($item)) {
+                        continue;
+                    }
+
+                    $sharedItem = static::matchingSharedItem($item, $shared[$key], $index);
+
+                    if ($sharedItem !== null) {
+                        $localized[$key][$index] = static::syncSharedFields($item, $sharedItem);
+                    }
+                }
+
+                continue;
+            }
+
+            $localized[$key] = static::syncSharedFields($value, $shared[$key]);
+        }
+
+        foreach ($shared as $key => $value) {
+            if (! array_key_exists($key, $localized) && static::isSharedFieldKey((string) $key)) {
+                $localized[$key] = $value;
+            }
+        }
+
+        return $localized;
+    }
+
+    /**
+     * Find the matching shared item by ID or slug, falling back to its list position.
+     *
+     * @param  array<string, mixed>  $item
+     * @param  list<mixed>  $items
+     * @return array<string, mixed>|null
+     */
+    private static function matchingSharedItem(array $item, array $items, int $index): ?array
+    {
+        $hasIdentity = false;
+
+        foreach (['id', 'slug'] as $identityKey) {
+            if (! array_key_exists($identityKey, $item)) {
+                continue;
+            }
+
+            $hasIdentity = true;
+
+            foreach ($items as $candidate) {
+                if (is_array($candidate) && ($candidate[$identityKey] ?? null) === $item[$identityKey]) {
+                    return $candidate;
+                }
+            }
+        }
+
+        if ($hasIdentity) {
+            return null;
+        }
+
+        return is_array($items[$index] ?? null) ? $items[$index] : null;
+    }
+
+    private static function isSharedFieldKey(string $key): bool
+    {
+        return preg_match('/(?:^|_)image(?:_\d+)?$/', $key) === 1
+            || str_ends_with($key, '_logo')
+            || $key === 'panel_icon'
+            || in_array($key, ['active', 'canonical_url', 'count', 'email', 'event_date', 'icon', 'id', 'left', 'page', 'phone', 'phone_number', 'position', 'robots_index', 'slug', 'sort_order', 'status', 'text_alignment', 'top', 'type', 'value', 'whatsapp', 'year'], true)
+            || str_ends_with($key, '_position')
+            || str_ends_with($key, '_url')
+            || str_ends_with($key, '_value')
+            || str_ends_with($key, '_suffix')
+            || str_starts_with($key, 'discover_product_');
+    }
+
+    /**
+     * Get the storage key for a section locale.
+     */
+    public static function storageKey(string $key, string $locale = 'id'): string
+    {
+        return $locale === 'en' ? $key.'.en' : $key;
+    }
+
+    /**
+     * Translate stored section data using the configured locale dictionary.
+     *
+     * @param  array<string, mixed>  $values
+     * @return array<string, mixed>
+     */
+    public static function translateData(array $values, string $locale = 'en'): array
+    {
+        return $locale === 'en' ? static::translateDefaults($values) : $values;
+    }
+
+    /**
+     * Translate configured default strings into English where translations exist.
+     *
+     * @param  array<string, mixed>  $values
+     * @return array<string, mixed>
+     */
+    private static function translateDefaults(array $values): array
+    {
+        foreach ($values as $key => $value) {
+            if (is_array($value)) {
+                $values[$key] = static::translateDefaults($value);
+
+                continue;
+            }
+
+            if (is_string($value) && $value !== '') {
+                $translated = __($value, [], 'en');
+                $values[$key] = $translated !== $value ? $translated : $value;
+            }
+        }
+
+        return $values;
     }
 
     /**

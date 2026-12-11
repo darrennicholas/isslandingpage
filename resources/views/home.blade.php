@@ -12,7 +12,6 @@
         $categoryCards = collect(\App\Models\CmsSection::categoryCards($categories))->where('status', 'published');
         $newsSection = \App\Models\CmsSection::content('home.news');
         $newsItems = collect(\App\Models\CmsSection::newsItems($newsSection))->where('status', 'published');
-        $cta = \App\Models\CmsSection::content('home.cta');
 
         $heroSlides = collect(\App\Models\CmsSection::heroSlides($hero))
             ->where('status', 'published')
@@ -300,14 +299,14 @@
                             </a>
                             <div class="p-5">
                                 <p class="text-[10px] font-bold uppercase tracking-[0.1em] text-[#1B84A3]">
-                                    {{ $newsItem['tag'] ?: ($newsItem['category'] ?? __('Berita')) }}
+                                    {{ __($newsItem['tag'] ?: ($newsItem['category'] ?? 'Berita')) }}
                                     @if (! empty($newsItem['date']))
                                         <span class="mx-1 text-[#8CA2AA]">&middot;</span>
-                                        <span class="font-medium text-[#5B7C86]">[{{ $newsItem['date'] }}]</span>
+                                        <span class="font-medium text-[#5B7C86]">[{{ __($newsItem['date']) }}]</span>
                                     @endif
                                 </p>
                                 <h3 class="mt-3 font-serif text-[18px] font-medium leading-[1.35] text-[#0A303E] sm:text-[19px]">
-                                    <a href="{{ $resolveUrl($newsItem['url'] ?? '/berita') }}" class="transition hover:text-[#1B84A3]">{{ $newsItem['title'] }}</a>
+                                    <a href="{{ $resolveUrl($newsItem['url'] ?? '/berita') }}" class="transition hover:text-[#1B84A3]">{{ __($newsItem['title']) }}</a>
                                 </h3>
                             </div>
                         </article>
@@ -318,33 +317,5 @@
     @endif
 
     {{-- CTA --}}
-    @if (($cta['status'] ?? 'published') === 'published')
-        <section class="bg-[#004961] text-white" aria-labelledby="cta-title">
-            <div class="mx-auto flex w-full max-w-[1160px] flex-col gap-8 px-5 py-16 sm:px-6 lg:min-h-[317px] lg:flex-row lg:items-center lg:justify-between lg:py-20">
-                <h2 id="cta-title" class="max-w-[620px] font-serif text-[2.15rem] font-medium leading-[1.15] sm:text-[2.6rem]">
-                    {{ $cta['heading_line_1'] }}
-                    @if (! empty($cta['heading_line_2']))
-                        <br class="hidden sm:block"> {{ $cta['heading_line_2'] }}
-                    @endif
-                    @if (! empty($cta['heading_line_3']))
-                        <br class="hidden sm:block"> {{ $cta['heading_line_3'] }}
-                    @endif
-                </h2>
-
-                <div class="flex shrink-0 flex-wrap gap-3">
-                    @if (! empty($cta['whatsapp_label']))
-                        <a href="{{ $resolveUrl($cta['whatsapp_url'] ?? 'https://wa.me/6281113910912') }}" target="_blank" rel="noopener noreferrer" class="inline-flex h-[52px] items-center justify-center gap-2 rounded-[2px] bg-[#99E0FF] px-6 text-sm font-semibold text-[#0A303E] transition hover:bg-[#b8ebff]">
-                            <x-icon name="whatsapp" class="h-4 w-4" />
-                            {{ $cta['whatsapp_label'] }}
-                        </a>
-                    @endif
-                    @if (! empty($cta['contact_label']))
-                        <a href="{{ $resolveUrl($cta['contact_url'] ?? '#kontak') }}" class="inline-flex h-[52px] items-center justify-center rounded-[2px] border border-white/70 px-7 text-sm font-semibold text-white transition hover:bg-white/10">
-                            {{ $cta['contact_label'] }}
-                        </a>
-                    @endif
-                </div>
-            </div>
-        </section>
-    @endif
+    @include('partials.site-cta')
 @endsection

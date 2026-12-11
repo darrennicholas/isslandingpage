@@ -6,7 +6,7 @@
     <meta name="robots" content="noindex,nofollow">
     <meta name="csrf-token" content="{{ csrf_token() }}">
 
-    <title>@yield('title', 'Dashboard') | ISS Admin</title>
+    <title>@yield('title', __('Dashboard')) | ISS Admin</title>
 
     <link rel="icon" href="{{ asset('favicon.png') }}?v=4" type="image/png">
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -22,7 +22,7 @@
                 <img src="{{ asset('images/iss-logo.png') }}" alt="Interskala Sehat Sejahtera" class="h-8 w-auto">
                 <span class="min-w-0 border-l border-[#E3ECE7] pl-3">
                     <span class="block truncate text-[10px] font-extrabold uppercase tracking-[0.14em] text-[#5F7068]">CMS Landing</span>
-                    <span class="mt-0.5 block truncate text-[9px] font-semibold uppercase tracking-[0.14em] text-forest-600">Admin Panel</span>
+                    <span class="mt-0.5 block truncate text-[9px] font-semibold uppercase tracking-[0.14em] text-forest-600">{{ __('Panel Admin') }}</span>
                 </span>
             </div>
 
@@ -48,7 +48,8 @@
                             @foreach ($section['items'] as $item)
                                 @php
                                     $children = $item['children'] ?? [];
-                                    $isExpanded = collect($children)->contains(fn ($child) => request()->route('section') === ($child['section'] ?? null));
+                                    $isExpanded = collect($children)->contains(fn ($child) => request()->route('section') === ($child['section'] ?? null)
+                                        || (! empty($child['active']) && request()->routeIs($child['active'])));
                                     $isActive = ! empty($item['active'])
                                         && request()->routeIs($item['active'])
                                         && (empty($item['section']) || request()->route('section') === $item['section']);
@@ -71,7 +72,8 @@
                                         <div data-admin-nav-children class="ml-4 mt-1 space-y-0.5 border-l border-[#E3ECE7] pl-2 {{ $isExpanded ? '' : 'hidden' }}">
                                             @foreach ($children as $child)
                                                 @php
-                                                    $isChildActive = request()->route('section') === ($child['section'] ?? null);
+                                                    $isChildActive = request()->route('section') === ($child['section'] ?? null)
+                                                        || (! empty($child['active']) && request()->routeIs($child['active']));
                                                     $childHref = route($child['route'], $child['params'] ?? []);
                                                 @endphp
                                                 <a
@@ -167,6 +169,27 @@
             </header>
 
             <main class="min-h-0 flex-1 overflow-y-auto p-4 sm:p-6 lg:p-7">
+                @php
+                    $showContentLocaleTabs = request()->routeIs('admin.content.*');
+                @endphp
+                @if ($showContentLocaleTabs)
+                    <div data-content-locale-tabs class="mx-auto mb-3 hidden w-full max-w-[1400px]">
+                        <div class="inline-flex w-fit rounded-[9px] bg-[#EDF4F0] p-1" role="tablist" aria-label="Bahasa konten">
+                            <a
+                                href="{{ route('admin.content-language', 'id') }}"
+                                role="tab"
+                                aria-selected="{{ session('cms_content_locale', 'id') === 'id' ? 'true' : 'false' }}"
+                                class="rounded-[8px] px-4 py-2.5 text-[13px] font-bold transition {{ session('cms_content_locale', 'id') === 'id' ? 'bg-forest-700 text-white shadow-[0_3px_10px_-4px_rgba(27,115,85,0.55)]' : 'text-[#5F7068] hover:bg-white/80 hover:text-forest-800' }}"
+                            >Bahasa Indonesia <span class="{{ session('cms_content_locale', 'id') === 'id' ? 'text-green-200' : 'text-red-500' }}">*</span></a>
+                            <a
+                                href="{{ route('admin.content-language', 'en') }}"
+                                role="tab"
+                                aria-selected="{{ session('cms_content_locale', 'id') === 'en' ? 'true' : 'false' }}"
+                                class="rounded-[8px] px-4 py-2.5 text-[13px] font-bold transition {{ session('cms_content_locale', 'id') === 'en' ? 'bg-forest-700 text-white shadow-[0_3px_10px_-4px_rgba(27,115,85,0.55)]' : 'text-[#5F7068] hover:bg-white/80 hover:text-forest-800' }}"
+                            >Bahasa Inggris</a>
+                        </div>
+                    </div>
+                @endif
                 @yield('content')
             </main>
         </div>
@@ -194,6 +217,85 @@
         });
 
         const adminSearchInputs = [...document.querySelectorAll('[data-admin-search]')];
+
+        const placeContentLocaleTabs = () => {
+            const tabs = document.querySelector('[data-content-locale-tabs]');
+            if (!tabs) return;
+
+            const editorHeading = document.querySelector('main form h2');
+            const editorDescription = editorHeading?.nextElementSibling?.matches('p') ? editorHeading.nextElementSibling : editorHeading;
+
+            if (editorDescription) {
+                editorDescription.insertAdjacentElement('afterend', tabs);
+            }
+
+            tabs.classList.remove('hidden');
+        };
+
+        const bindContentLocaleTabs = () => {
+            document.querySelectorAll('[data-content-locale-tabs] a[role="tab"]').forEach((link) => {
+                link.addEventListener('click', async (event) => {
+                    event.preventDefault();
+
+                    if (link.getAttribute('aria-selected') === 'true') {
+                        return;
+                    }
+
+                    const currentMain = document.querySelector('main');
+                    const scrollTop = currentMain?.scrollTop ?? 0;
+
+                    try {
+                        await fetch(link.href, {
+                            credentials: 'same-origin',
+                            headers: { 'X-Requested-With': 'XMLHttpRequest' },
+                        });
+
+                        const response = await fetch(window.location.href, {
+                            credentials: 'same-origin',
+                            headers: { 'X-Requested-With': 'XMLHttpRequest' },
+                        });
+
+                        if (!response.ok) {
+                            throw new Error('Locale switch failed');
+                        }
+
+                        const html = await response.text();
+                        const nextDocument = new DOMParser().parseFromString(html, 'text/html');
+                        const nextMain = nextDocument.querySelector('main');
+
+                        if (!nextMain) {
+                            throw new Error('Unexpected locale response');
+                        }
+
+                        currentMain.replaceWith(nextMain);
+                        document.title = nextDocument.title;
+                        placeContentLocaleTabs();
+                        bindContentLocaleTabs();
+                        nextMain.scrollTop = scrollTop;
+
+                        nextMain.querySelectorAll('script').forEach((oldScript) => {
+                            const script = document.createElement('script');
+                            [...oldScript.attributes].forEach((attribute) => script.setAttribute(attribute.name, attribute.value));
+
+                            if (oldScript.src) {
+                                script.src = oldScript.src;
+                            } else {
+                                // shortcut: isolate each re-run inline script so const declarations do not collide across locale switches.
+                                script.textContent = `(function () {\n${oldScript.textContent}\n})();`;
+                            }
+
+                            oldScript.replaceWith(script);
+                        });
+                    } catch {
+                        window.location.reload();
+                    }
+                });
+            });
+        };
+
+        placeContentLocaleTabs();
+        bindContentLocaleTabs();
+
         const adminNavItems = [...document.querySelectorAll('[data-admin-nav-item]')];
         const adminNavSections = [...document.querySelectorAll('[data-admin-nav-section]')];
         const adminNavParents = [...document.querySelectorAll('[data-admin-nav-parent]')];
