@@ -15,7 +15,7 @@
 
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
-<body class="h-[100svh] overflow-hidden bg-[#F5F8F6] font-sans text-[#21362D] antialiased">
+<body class="admin-shell h-[100svh] overflow-hidden bg-[#F5F8F6] font-sans text-[#21362D] antialiased">
     <div class="flex h-full">
         <aside data-admin-sidebar class="fixed inset-y-0 left-0 z-50 flex w-[276px] -translate-x-full flex-col border-r border-[#E3ECE7] bg-white transition-transform duration-200 lg:static lg:translate-x-0">
             <div class="flex h-[76px] shrink-0 items-center gap-3 border-b border-[#EEF3F0] px-4">

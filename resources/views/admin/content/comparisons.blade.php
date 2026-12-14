@@ -11,7 +11,7 @@
             <div>
                 <p class="text-[10px] font-bold uppercase tracking-[0.12em] text-[#7B8A83]">{{ __('Konten Landing Page / Produk / Komparasi Produk') }}</p>
                 <h1 class="mt-1 text-[26px] font-extrabold tracking-[-0.03em] text-forest-950 sm:text-[30px]">{{ __('Pengaturan Komparasi Produk') }}</h1>
-                <p class="mt-1.5 text-xs leading-5 text-[#7B8A83]">{{ __('Atur produk yang dibandingkan di halaman Produk Kami. Maksimal 3 produk, tanpa tambah produk baru.') }}</p>
+                <p class="mt-1.5 text-xs leading-5 text-[#7B8A83]">{{ __('Atur produk dan spesifikasi yang tampil di dropdown komparasi halaman Produk Kami.') }}</p>
             </div>
         </div>
 
@@ -39,7 +39,7 @@
 
         <div class="mt-4 grid gap-3 sm:grid-cols-3">
             @foreach ([
-                ['label' => __('Total Kolom'), 'value' => count($items), 'icon' => 'layers'],
+                ['label' => __('Total Produk Komparasi'), 'value' => count($items), 'icon' => 'layers'],
             ] as $stat)
                 <div class="flex min-h-[82px] items-start justify-between gap-3 rounded-[11px] border border-[#E1E8E3] bg-white p-4">
                     <div>
@@ -53,7 +53,7 @@
 
         <div class="mt-4 flex items-start gap-3 rounded-[10px] border border-[#CFE3F5] bg-[#F1F7FD] px-4 py-3">
             <span class="grid h-8 w-8 shrink-0 place-items-center rounded-[8px] bg-white text-[#2B6C9E]"><x-icon name="info" class="h-4 w-4" /></span>
-            <p class="text-[11px] leading-5 text-[#45607A]">{{ __('Komparasi dibatasi maksimal 3 produk. Tidak ada tombol tambah; gunakan edit untuk mengganti produk, atau hapus untuk mengurangi kolom.') }}</p>
+            <p class="text-[11px] leading-5 text-[#45607A]">{{ __('Tiga produk teratas menjadi kolom awal komparasi. Semua produk di daftar ini tersedia di dropdown dan dapat memiliki spesifikasi sendiri.') }}</p>
         </div>
 
         <section class="mt-4 overflow-hidden rounded-[11px] border border-[#E1E8E3] bg-white">

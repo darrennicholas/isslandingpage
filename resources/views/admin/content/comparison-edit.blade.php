@@ -1,13 +1,15 @@
 @extends('admin.layouts.app')
 
-@section('title', __('Ubah Komparasi :name', ['name' => $item['name'] ?: __('Produk')]))
+@section('title', ($isCreating ?? false) ? __('Tambah Komparasi Produk') : __('Ubah Komparasi :name', ['name' => $item['name'] ?: __('Produk')]))
 
 @section('content')
+    @php $isCreating = $isCreating ?? false; @endphp
+
     <div class="mx-auto w-full max-w-[900px]">
         <div class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
             <div>
-                <p class="text-[10px] font-bold uppercase tracking-[0.12em] text-[#7B8A83]">{{ __('Konten Landing Page / Produk / Komparasi Produk / Edit') }}</p>
-                <h1 class="mt-1 text-[26px] font-extrabold tracking-[-0.03em] text-forest-950 sm:text-[30px]">{{ __('Ubah Komparasi Produk') }}</h1>
+                <p class="text-[10px] font-bold uppercase tracking-[0.12em] text-[#7B8A83]">{{ $isCreating ? __('Konten Landing Page / Produk / Komparasi Produk / Tambah') : __('Konten Landing Page / Produk / Komparasi Produk / Edit') }}</p>
+                <h1 class="mt-1 text-[26px] font-extrabold tracking-[-0.03em] text-forest-950 sm:text-[30px]">{{ $isCreating ? __('Tambah Komparasi Produk') : __('Ubah Komparasi Produk') }}</h1>
             </div>
             <a href="{{ route('admin.content.comparison.index') }}" class="inline-flex h-10 items-center gap-2 rounded-[8px] border border-[#DDE7E1] bg-white px-3.5 text-[11px] font-bold text-[#4B5B54] transition hover:bg-[#F5F8F6]">
                 <x-icon name="arrow-right" class="h-3.5 w-3.5 rotate-180" />
@@ -22,9 +24,11 @@
             </div>
         @endif
 
-        <form method="POST" enctype="multipart/form-data" action="{{ route('admin.content.comparison.update', ['item' => $item['id']]) }}" class="mt-5">
+        <form method="POST" enctype="multipart/form-data" action="{{ $isCreating ? route('admin.content.comparison.store') : route('admin.content.comparison.update', ['item' => $item['id']]) }}" class="mt-5">
             @csrf
-            @method('PUT')
+            @unless ($isCreating)
+                @method('PUT')
+            @endunless
 
             <section class="rounded-[11px] border border-[#E1E8E3] bg-white p-5 shadow-[0_2px_10px_-6px_rgba(11,51,39,0.15)] sm:p-6">
                 <h2 class="text-[15px] font-extrabold text-forest-950">{{ __('Produk Komparasi') }}</h2>
@@ -51,6 +55,141 @@
                         <label for="item-description" class="block text-[12px] font-bold text-[#21362D]">{{ __('Deskripsi') }}</label>
                         <textarea id="item-description" name="item[description]" rows="4" class="mt-2 w-full rounded-[9px] border border-[#DDE7E1] bg-white px-3.5 py-3 text-sm leading-6 text-[#21362D] focus:border-forest-500 focus:outline-none focus:ring-2 focus:ring-forest-500/10">{{ old('item.description', $item['description'] ?? '') }}</textarea>
                         @error('item.description')<p class="mt-1.5 text-[10px] font-semibold text-red-600">{{ $message }}</p>@enderror
+                    </div>
+
+                    @php
+                        $featureRows = old('item.features', $item['features'] ?? []);
+                        $nextFeatureIndex = collect(array_keys($featureRows))->map(fn ($key): int => (int) $key)->max() ?? -1;
+                        $nextFeatureIndex++;
+
+                        $specRows = old('item.specs');
+                        if ($specRows === null) {
+                            $specRows = collect($item['specs'] ?? [])
+                                ->map(fn ($value, $label): array => ['label' => $label, 'value' => $value])
+                                ->values()
+                                ->all();
+                        }
+                        $nextSpecIndex = collect(array_keys($specRows))->map(fn ($key): int => (int) $key)->max() ?? -1;
+                        $nextSpecIndex++;
+                    @endphp
+
+                    <div class="rounded-[11px] border border-[#E1E8E3] bg-white p-5">
+                        <div class="flex flex-wrap items-start justify-between gap-3">
+                            <div>
+                                <h3 class="text-[13px] font-extrabold text-forest-950">{{ __('Key Features') }}</h3>
+                                <p class="mt-1 text-[10px] leading-4 text-[#7B8A83]">{{ __('Gambar fitur, judul, dan keterangan tampil di panel komparasi landing page.') }}</p>
+                            </div>
+                            <button type="button" data-add-feature class="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-[7px] border border-forest-200 bg-forest-50 px-3 text-[10px] font-bold text-forest-700 transition hover:bg-forest-100">
+                                <x-icon name="plus" class="h-3.5 w-3.5" />
+                                {{ __('Tambah Fitur') }}
+                            </button>
+                        </div>
+
+                        <div class="mt-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-4" data-feature-rows>
+                            @foreach ($featureRows as $index => $feature)
+                                <div class="relative flex flex-col overflow-hidden rounded-[10px] border border-[#E1E8E3] bg-white shadow-[0_1px_2px_rgba(11,51,39,0.04)]" data-feature-row>
+                                    <button type="button" data-remove-feature class="absolute right-2 top-2 z-10 grid h-7 w-7 place-items-center rounded-full border border-red-100 bg-white/95 text-red-500 shadow-sm transition hover:bg-red-50 hover:text-red-700" title="{{ __('Hapus fitur') }}" aria-label="{{ __('Hapus fitur') }}">
+                                        <x-icon name="trash" class="h-3.5 w-3.5" />
+                                    </button>
+
+                                    <div class="relative grid h-28 place-items-center overflow-hidden bg-[#F7FAF8] p-3">
+                                        <img src="{{ ! empty($feature['image']) ? asset($feature['image']) : '' }}" alt="{{ $feature['title'] ?? '' }}" class="max-h-full max-w-full object-contain {{ empty($feature['image']) ? 'hidden' : '' }}" data-feature-preview>
+                                        <span class="text-[10px] font-semibold text-[#9AA8A1] {{ empty($feature['image']) ? '' : 'hidden' }}" data-feature-placeholder>{{ __('Belum ada gambar') }}</span>
+                                    </div>
+
+                                    <div class="flex flex-1 flex-col gap-2.5 border-t border-[#EEF3F0] p-3">
+                                        <input type="hidden" name="item[features][{{ $index }}][image]" value="{{ $feature['image'] ?? '' }}">
+
+                                        <label class="inline-flex h-8 cursor-pointer items-center justify-center gap-1.5 rounded-[6px] border border-dashed border-forest-200 bg-forest-50/60 text-[9px] font-bold text-forest-700 transition hover:bg-forest-50">
+                                            <x-icon name="image" class="h-3.5 w-3.5" />
+                                            {{ __('Ganti Gambar') }}
+                                            <input type="file" name="feature_images[{{ $index }}]" accept="image/jpeg,image/png,image/webp" data-feature-image class="sr-only">
+                                        </label>
+
+                                        <div>
+                                            <label class="block text-[9px] font-bold uppercase tracking-[0.08em] text-[#8C9B94]">{{ __('Judul Fitur') }}</label>
+                                            <input type="text" name="item[features][{{ $index }}][title]" value="{{ $feature['title'] ?? '' }}" placeholder="{{ __('Judul fitur') }}" class="mt-1 h-9 w-full rounded-[6px] border border-[#DDE7E1] bg-white px-2.5 text-[11px] text-[#21362D] focus:border-forest-500 focus:outline-none focus:ring-2 focus:ring-forest-500/10">
+                                        </div>
+
+                                        <div>
+                                            <label class="block text-[9px] font-bold uppercase tracking-[0.08em] text-[#8C9B94]">{{ __('Keterangan') }}</label>
+                                            <input type="text" name="item[features][{{ $index }}][text]" value="{{ $feature['text'] ?? '' }}" placeholder="{{ __('Opsional') }}" class="mt-1 h-9 w-full rounded-[6px] border border-[#DDE7E1] bg-white px-2.5 text-[11px] text-[#21362D] focus:border-forest-500 focus:outline-none focus:ring-2 focus:ring-forest-500/10">
+                                        </div>
+                                    </div>
+                                </div>
+                            @endforeach
+                        </div>
+
+                        <template data-feature-template>
+                            <div class="relative flex flex-col overflow-hidden rounded-[10px] border border-[#E1E8E3] bg-white shadow-[0_1px_2px_rgba(11,51,39,0.04)]" data-feature-row>
+                                <button type="button" data-remove-feature class="absolute right-2 top-2 z-10 grid h-7 w-7 place-items-center rounded-full border border-red-100 bg-white/95 text-red-500 shadow-sm transition hover:bg-red-50 hover:text-red-700" title="{{ __('Hapus fitur') }}" aria-label="{{ __('Hapus fitur') }}">
+                                    <x-icon name="trash" class="h-3.5 w-3.5" />
+                                </button>
+
+                                <div class="relative grid h-28 place-items-center overflow-hidden bg-[#F7FAF8] p-3">
+                                    <img src="" alt="" class="hidden max-h-full max-w-full object-contain" data-feature-preview>
+                                    <span class="text-[10px] font-semibold text-[#9AA8A1]" data-feature-placeholder>{{ __('Belum ada gambar') }}</span>
+                                </div>
+
+                                <div class="flex flex-1 flex-col gap-2.5 border-t border-[#EEF3F0] p-3">
+                                    <input type="hidden" name="item[features][__INDEX__][image]" value="">
+
+                                    <label class="inline-flex h-8 cursor-pointer items-center justify-center gap-1.5 rounded-[6px] border border-dashed border-forest-200 bg-forest-50/60 text-[9px] font-bold text-forest-700 transition hover:bg-forest-50">
+                                        <x-icon name="image" class="h-3.5 w-3.5" />
+                                        {{ __('Ganti Gambar') }}
+                                        <input type="file" name="feature_images[__INDEX__]" accept="image/jpeg,image/png,image/webp" data-feature-image class="sr-only">
+                                    </label>
+
+                                    <div>
+                                        <label class="block text-[9px] font-bold uppercase tracking-[0.08em] text-[#8C9B94]">{{ __('Judul Fitur') }}</label>
+                                        <input type="text" name="item[features][__INDEX__][title]" value="" placeholder="{{ __('Judul fitur') }}" class="mt-1 h-9 w-full rounded-[6px] border border-[#DDE7E1] bg-white px-2.5 text-[11px] text-[#21362D] focus:border-forest-500 focus:outline-none focus:ring-2 focus:ring-forest-500/10">
+                                    </div>
+
+                                    <div>
+                                        <label class="block text-[9px] font-bold uppercase tracking-[0.08em] text-[#8C9B94]">{{ __('Keterangan') }}</label>
+                                        <input type="text" name="item[features][__INDEX__][text]" value="" placeholder="{{ __('Opsional') }}" class="mt-1 h-9 w-full rounded-[6px] border border-[#DDE7E1] bg-white px-2.5 text-[11px] text-[#21362D] focus:border-forest-500 focus:outline-none focus:ring-2 focus:ring-forest-500/10">
+                                    </div>
+                                </div>
+                            </div>
+                        </template>
+                    </div>
+
+                    <div class="rounded-[11px] border border-[#E1E8E3] bg-white p-5">
+                        <div class="flex flex-wrap items-start justify-between gap-3">
+                            <div>
+                                <div class="flex items-center gap-2">
+                                    <h3 class="text-[13px] font-extrabold text-forest-950">{{ __('Spesifikasi Komparasi') }}</h3>
+                                    <span class="rounded-full bg-[#F2F7F5] px-2 py-0.5 text-[9px] font-bold uppercase tracking-[0.08em] text-[#7B8A83]">{{ __('Opsional') }}</span>
+                                </div>
+                                <p class="mt-1 text-[10px] leading-4 text-[#7B8A83]">{{ __('Tambahkan label dan nilai spesifikasi yang tampil di panel komparasi.') }}</p>
+                            </div>
+                            <button type="button" data-add-spec class="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-[7px] border border-forest-200 bg-forest-50 px-3 text-[10px] font-bold text-forest-700 transition hover:bg-forest-100">
+                                <x-icon name="plus" class="h-3.5 w-3.5" />
+                                {{ __('Tambah Spesifikasi') }}
+                            </button>
+                        </div>
+
+                        <div class="mt-4 space-y-2" data-spec-rows>
+                            @foreach ($specRows as $index => $spec)
+                                <div class="grid gap-2 rounded-[8px] border border-[#EEF3F0] bg-[#FAFCFB] p-2.5 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)_auto]" data-spec-row>
+                                    <input type="text" name="item[specs][{{ $index }}][label]" value="{{ $spec['label'] ?? '' }}" placeholder="{{ __('Label, contoh: Blood Flow Rate') }}" class="h-9 w-full rounded-[6px] border border-[#DDE7E1] bg-white px-2.5 text-[11px] text-[#21362D] focus:border-forest-500 focus:outline-none focus:ring-2 focus:ring-forest-500/10">
+                                    <input type="text" name="item[specs][{{ $index }}][value]" value="{{ $spec['value'] ?? '' }}" placeholder="{{ __('Nilai, contoh: 0.30–600 ml/min') }}" class="h-9 w-full rounded-[6px] border border-[#DDE7E1] bg-white px-2.5 text-[11px] text-[#21362D] focus:border-forest-500 focus:outline-none focus:ring-2 focus:ring-forest-500/10">
+                                    <button type="button" data-remove-spec class="grid h-9 w-9 place-items-center rounded-[6px] bg-red-50 text-red-500 transition hover:bg-red-100 hover:text-red-700" title="{{ __('Hapus spesifikasi') }}" aria-label="{{ __('Hapus spesifikasi') }}">
+                                        <x-icon name="trash" class="h-3.5 w-3.5" />
+                                    </button>
+                                </div>
+                            @endforeach
+                        </div>
+
+                        <template data-spec-template>
+                            <div class="grid gap-2 rounded-[8px] border border-[#EEF3F0] bg-[#FAFCFB] p-2.5 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)_auto]" data-spec-row>
+                                <input type="text" name="item[specs][__INDEX__][label]" value="" placeholder="{{ __('Label, contoh: Blood Flow Rate') }}" class="h-9 w-full rounded-[6px] border border-[#DDE7E1] bg-white px-2.5 text-[11px] text-[#21362D] focus:border-forest-500 focus:outline-none focus:ring-2 focus:ring-forest-500/10">
+                                <input type="text" name="item[specs][__INDEX__][value]" value="" placeholder="{{ __('Nilai, contoh: 0.30–600 ml/min') }}" class="h-9 w-full rounded-[6px] border border-[#DDE7E1] bg-white px-2.5 text-[11px] text-[#21362D] focus:border-forest-500 focus:outline-none focus:ring-2 focus:ring-forest-500/10">
+                                <button type="button" data-remove-spec class="grid h-9 w-9 place-items-center rounded-[6px] bg-red-50 text-red-500 transition hover:bg-red-100 hover:text-red-700" title="{{ __('Hapus spesifikasi') }}" aria-label="{{ __('Hapus spesifikasi') }}">
+                                    <x-icon name="trash" class="h-3.5 w-3.5" />
+                                </button>
+                            </div>
+                        </template>
                     </div>
 
                     <div>
@@ -99,6 +238,55 @@
             document.querySelectorAll('[data-comparison-image-preview]').forEach((image) => {
                 image.src = previewUrl;
             });
+        });
+
+        let nextFeatureIndex = {{ $nextFeatureIndex }};
+        const featureRows = document.querySelector('[data-feature-rows]');
+        const featureTemplate = document.querySelector('[data-feature-template]');
+
+        document.querySelector('[data-add-feature]')?.addEventListener('click', () => {
+            if (!featureRows || !featureTemplate) return;
+
+            featureRows.insertAdjacentHTML('beforeend', featureTemplate.innerHTML.replaceAll('__INDEX__', String(nextFeatureIndex++)));
+        });
+
+        featureRows?.addEventListener('click', (event) => {
+            const removeButton = event.target.closest('[data-remove-feature]');
+            if (removeButton) {
+                removeButton.closest('[data-feature-row]')?.remove();
+            }
+        });
+
+        featureRows?.addEventListener('change', (event) => {
+            if (!event.target.matches('[data-feature-image]')) return;
+
+            const file = event.target.files?.[0];
+            if (!file) return;
+
+            const row = event.target.closest('[data-feature-row]');
+            const image = row?.querySelector('[data-feature-preview]');
+            if (!image) return;
+
+            image.src = URL.createObjectURL(file);
+            image.classList.remove('hidden');
+            row.querySelector('[data-feature-placeholder]')?.classList.add('hidden');
+        });
+
+        let nextSpecIndex = {{ $nextSpecIndex }};
+        const specRows = document.querySelector('[data-spec-rows]');
+        const specTemplate = document.querySelector('[data-spec-template]');
+
+        document.querySelector('[data-add-spec]')?.addEventListener('click', () => {
+            if (!specRows || !specTemplate) return;
+
+            specRows.insertAdjacentHTML('beforeend', specTemplate.innerHTML.replaceAll('__INDEX__', String(nextSpecIndex++)));
+        });
+
+        specRows?.addEventListener('click', (event) => {
+            const removeButton = event.target.closest('[data-remove-spec]');
+            if (removeButton) {
+                removeButton.closest('[data-spec-row]')?.remove();
+            }
         });
     </script>
 @endsection

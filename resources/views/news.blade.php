@@ -13,12 +13,12 @@
             ->values();
         $publicationBeritaCount = $publications->where('type', 'berita')->count();
         $publicationArtikelCount = $publications->where('type', 'artikel')->count();
-        $newsHighlightCards = $publications->where('type', 'berita')->take(2)->values();
-        if ($newsHighlightCards->count() < 2) {
-            $newsHighlightCards = $newsHighlightCards
-                ->concat($publications->whereNotIn('id', $newsHighlightCards->pluck('id'))->take(2 - $newsHighlightCards->count()))
-                ->values();
-        }
+        $newsHighlightCards = collect([1, 2])
+            ->map(fn (int $index): string => (string) ($newsHighlights["highlight_{$index}_slug"] ?? ''))
+            ->filter()
+            ->map(fn (string $slug) => $publications->firstWhere('slug', $slug))
+            ->filter()
+            ->values();
     @endphp
 
     {{-- Hero --}}

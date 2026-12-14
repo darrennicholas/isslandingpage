@@ -40,6 +40,13 @@ Route::prefix('admin')->name('admin.')->group(function () {
         Route::put('konten/product-categories/{card}', [AdminContentController::class, 'updateProductCategory'])->name('content.product-category.update');
         Route::delete('konten/product-categories/{card}', [AdminContentController::class, 'deleteProductCategory'])->name('content.product-category.destroy');
         Route::post('konten/product-categories/{card}/move/{direction}', [AdminContentController::class, 'moveProductCategory'])->whereIn('direction', ['up', 'down'])->name('content.product-category.move');
+        Route::get('konten/products', [AdminContentController::class, 'productIndex'])->name('content.product.index');
+        Route::get('konten/products/create', [AdminContentController::class, 'createProduct'])->name('content.product.create');
+        Route::post('konten/products', [AdminContentController::class, 'storeProduct'])->name('content.product.store');
+        Route::get('konten/products/{item}/detail', [AdminContentController::class, 'productDetail'])->whereNumber('item')->name('content.product.show');
+        Route::get('konten/products/{item}/edit', [AdminContentController::class, 'editProduct'])->whereNumber('item')->name('content.product.edit');
+        Route::put('konten/products/{item}', [AdminContentController::class, 'updateProduct'])->whereNumber('item')->name('content.product.update');
+        Route::delete('konten/products/{item}', [AdminContentController::class, 'deleteProduct'])->whereNumber('item')->name('content.product.destroy');
         Route::get('konten/product-services', [AdminContentController::class, 'serviceIndex'])->name('content.service.index');
         Route::get('konten/product-services/create', [AdminContentController::class, 'createService'])->name('content.service.create');
         Route::post('konten/product-services', [AdminContentController::class, 'storeService'])->name('content.service.store');
@@ -48,6 +55,8 @@ Route::prefix('admin')->name('admin.')->group(function () {
         Route::delete('konten/product-services/{item}', [AdminContentController::class, 'deleteService'])->name('content.service.destroy');
         Route::post('konten/product-services/{item}/move/{direction}', [AdminContentController::class, 'moveService'])->whereIn('direction', ['up', 'down'])->name('content.service.move');
         Route::get('konten/product-comparison', [AdminContentController::class, 'comparisonIndex'])->name('content.comparison.index');
+        Route::get('konten/product-comparison/create', [AdminContentController::class, 'createComparison'])->name('content.comparison.create');
+        Route::post('konten/product-comparison', [AdminContentController::class, 'storeComparison'])->name('content.comparison.store');
         Route::get('konten/product-comparison/{item}/edit', [AdminContentController::class, 'editComparison'])->whereNumber('item')->name('content.comparison.edit');
         Route::put('konten/product-comparison/{item}', [AdminContentController::class, 'updateComparison'])->whereNumber('item')->name('content.comparison.update');
         Route::delete('konten/product-comparison/{item}', [AdminContentController::class, 'deleteComparison'])->whereNumber('item')->name('content.comparison.destroy');
@@ -114,11 +123,28 @@ Route::get('/produk', function () {
 })->name('products');
 
 Route::get('/produk/{slug}', function (string $slug) {
+    $catalogProduct = collect(CmsSection::catalogProducts(CmsSection::content('products.catalog')))
+        ->first(fn (array $item): bool => $item['slug'] === $slug && $item['status'] === 'published');
     $product = config("products.details.{$slug}");
 
-    abort_if($product === null, 404);
+    if ($product !== null) {
+        if ($catalogProduct !== null) {
+            $product = array_replace($product, [
+                'name' => $catalogProduct['name'],
+                'brand' => $catalogProduct['brand'],
+                'image' => $catalogProduct['image'],
+                'description' => $catalogProduct['description'],
+            ]);
+        }
 
-    return view('product-show', compact('product'));
+        return view('product-show', compact('product'));
+    }
+
+    abort_if($catalogProduct === null, 404);
+
+    $product = $catalogProduct;
+
+    return view('cms-product-show', compact('product'));
 })->name('product.show');
 
 Route::get('/bundling/{item}', function (int $item) {

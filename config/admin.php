@@ -31,6 +31,7 @@ return [
                     ['label' => 'Bundling Paket', 'route' => 'admin.content.edit', 'params' => ['section' => 'products.bundles'], 'section' => 'products.bundles', 'icon' => 'plus'],
                     ['label' => 'Detail Bundling Paket', 'route' => 'admin.content.bundle.detail.index', 'section' => 'products.bundles.detail', 'icon' => 'eye'],
                     ['label' => 'Kategori Produk', 'route' => 'admin.content.product-category.index', 'section' => 'products.categories', 'icon' => 'hospital'],
+                    ['label' => 'Tambah Produk', 'route' => 'admin.content.product.index', 'section' => 'products.catalog', 'icon' => 'tag', 'active' => 'admin.content.product.*'],
                     ['label' => 'Layanan Kami', 'route' => 'admin.content.service.index', 'section' => 'products.services', 'icon' => 'wrench'],
                     ['label' => 'Komparasi Produk', 'route' => 'admin.content.comparison.index', 'section' => 'products.comparison', 'icon' => 'shield-check'],
                 ]],

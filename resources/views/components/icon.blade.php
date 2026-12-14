@@ -188,6 +188,11 @@
             <path d="m4 7.5 8 4.5 8-4.5M12 12v9" />
             @break
 
+        @case('tag')
+            <path d="M20 13 13 20a2 2 0 0 1-2.8 0L4 13.8V4h9.8l6.2 6.2a2 2 0 0 1 0 2.8Z" />
+            <circle cx="8.5" cy="8.5" r="1" />
+            @break
+
         @case('info')
             <circle cx="12" cy="12" r="9" />
             <path d="M12 11v5M12 8h.01" />

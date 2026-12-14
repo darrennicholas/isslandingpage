@@ -29,8 +29,6 @@ class AdminContentController extends Controller
      *
      * @var list<string>
      */
-    private const COMPARISON_SLUGS = ['mk-hdf', 'mk-hd2', 'mk-hd1'];
-
     /**
      * Show the editor for a landing page section.
      */
@@ -688,11 +686,128 @@ class AdminContentController extends Controller
         $config = $this->sectionConfig($section);
 
         $data = $this->content($section);
-        $items = CmsSection::comparisonItems($data);
+        $items = $this->comparisonItemsWithCatalog($section, $data);
         $record = CmsSection::query()->where('key', CmsSection::storageKey($section, $this->contentLocale()))->first();
-        $products = collect(config('products.details', []))->only(self::COMPARISON_SLUGS)->all();
+        $products = $this->comparisonProducts();
 
         return view('admin.content.comparisons', compact('section', 'config', 'data', 'items', 'record', 'products'));
+    }
+
+    /**
+     * Sync comparison items with every product from the CMS catalog.
+     *
+     * @param  array<string, mixed>  $data
+     * @return list<array<string, mixed>>
+     */
+    private function comparisonItemsWithCatalog(string $section, array &$data): array
+    {
+        $items = CmsSection::comparisonItems($data);
+        $existingSlugs = collect($items)->pluck('slug')->all();
+        $nextId = max(array_column($items, 'id') ?: [0]) + 1;
+        $added = false;
+        $defaultItems = collect(config('cms.sections', [])['products.comparison']['defaults']['items'] ?? [])->keyBy('slug');
+
+        foreach ($items as &$item) {
+            $default = $defaultItems[$item['slug']] ?? null;
+
+            if ($default === null) {
+                continue;
+            }
+
+            if (empty($item['features']) && ! empty($default['features'])) {
+                $item['features'] = $default['features'];
+                $added = true;
+            }
+
+            if (empty($item['specs']) && ! empty($default['specs'])) {
+                $item['specs'] = $default['specs'];
+                $added = true;
+            }
+        }
+        unset($item);
+
+        foreach (CmsSection::catalogProducts($this->content('products.catalog')) as $product) {
+            if (in_array($product['slug'], $existingSlugs, true)) {
+                continue;
+            }
+
+            $items[] = [
+                'id' => $nextId++,
+                'slug' => $product['slug'],
+                'name' => $product['name'],
+                'description' => $product['description'],
+                'url' => route('product.show', $product['slug']),
+                'image' => $product['image'],
+                'status' => $product['status'],
+                'features' => [],
+                'specs' => [],
+            ];
+            $existingSlugs[] = $product['slug'];
+            $added = true;
+        }
+
+        if ($added) {
+            $data['items'] = $items;
+            $this->saveSection($section, $data);
+        }
+
+        return $items;
+    }
+
+    /**
+     * Show the form for creating a comparison product.
+     */
+    public function createComparison(): View
+    {
+        $section = 'products.comparison';
+        $this->sectionConfig($section);
+
+        $products = $this->comparisonProducts();
+        $slug = (string) array_key_first($products);
+
+        return view('admin.content.comparison-edit', [
+            'section' => $section,
+            'data' => $this->content($section),
+            'item' => [
+                'id' => 0,
+                'slug' => $slug,
+                'name' => $products[$slug]['name'] ?? '',
+                'description' => '',
+                'url' => $slug !== '' ? route('product.show', $slug) : '',
+                'image' => $products[$slug]['image'] ?? '',
+                'status' => 'draft',
+                'features' => [],
+                'specs' => [],
+            ],
+            'products' => $products,
+            'isCreating' => true,
+        ]);
+    }
+
+    /**
+     * Store a new comparison product.
+     */
+    public function storeComparison(Request $request): RedirectResponse
+    {
+        $section = 'products.comparison';
+        $this->sectionConfig($section);
+
+        $data = $this->content($section);
+        $items = CmsSection::comparisonItems($data);
+        $this->validateComparison($request, $items, 0);
+
+        $itemData = $this->comparisonData($request);
+        $itemData['features'] = $this->comparisonFeatureImages($request, $itemData['features']);
+        $product = $this->comparisonProducts()[$itemData['slug']] ?? null;
+        $itemData['image'] = $this->bundleImage($request, null, 'item_image') ?? ($product['image'] ?? '');
+        $items[] = ['id' => max(array_column($items, 'id') ?: [0]) + 1] + $itemData;
+        $data['items'] = $items;
+
+        $this->saveSection($section, $data);
+
+        return redirect()
+            ->route('admin.content.comparison.index')
+            ->with('status', __('Produk komparasi berhasil ditambahkan.'));
     }
 
     /**
@@ -711,7 +826,8 @@ class AdminContentController extends Controller
             'section' => $section,
             'data' => $data,
             'item' => $current,
-            'products' => collect(config('products.details', []))->only(self::COMPARISON_SLUGS)->all(),
+            'products' => $this->comparisonProducts(),
+            'isCreating' => false,
         ]);
     }
 
@@ -732,7 +848,9 @@ class AdminContentController extends Controller
 
         $oldImage = $items[$index]['image'] ?? null;
         $itemData = $this->comparisonData($request);
-        $itemData['image'] = $this->bundleImage($request, $oldImage, 'item_image') ?? '';
+        $itemData['features'] = $this->comparisonFeatureImages($request, $itemData['features'], $items[$index]['features'] ?? []);
+        $product = $this->comparisonProducts()[$itemData['slug']] ?? null;
+        $itemData['image'] = $this->bundleImage($request, $oldImage, 'item_image') ?: ($product['image'] ?? '');
         $items[$index] = ['id' => $item] + $itemData;
         $data['items'] = $items;
 
@@ -803,11 +921,20 @@ class AdminContentController extends Controller
     private function validateComparison(Request $request, array $items, int $ignoreId): void
     {
         $request->validate([
-            'item.slug' => ['required', 'string', Rule::in(self::COMPARISON_SLUGS)],
+            'item.slug' => ['required', 'string', Rule::in(array_keys($this->comparisonProducts()))],
             'item.name' => ['required', 'string', 'max:120'],
             'item.description' => ['nullable', 'string', 'max:1000'],
             'item.url' => ['nullable', 'string', 'max:255'],
             'item.status' => ['required', Rule::in(['published', 'draft'])],
+            'item.features' => ['nullable', 'array'],
+            'item.features.*.title' => ['nullable', 'string', 'max:120'],
+            'item.features.*.text' => ['nullable', 'string', 'max:255'],
+            'item.features.*.image' => ['nullable', 'string', 'max:255'],
+            'feature_images' => ['nullable', 'array'],
+            'feature_images.*' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:4096'],
+            'item.specs' => ['nullable', 'array'],
+            'item.specs.*.label' => ['nullable', 'string', 'max:80'],
+            'item.specs.*.value' => ['nullable', 'string', 'max:120'],
             'item_image' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:4096'],
         ], [], [
             'item.slug' => 'Produk',
@@ -815,6 +942,11 @@ class AdminContentController extends Controller
             'item.description' => 'Deskripsi produk',
             'item.url' => 'URL produk',
             'item.status' => 'Status komparasi',
+            'item.features.*.title' => 'Judul fitur',
+            'item.features.*.text' => 'Keterangan fitur',
+            'feature_images.*' => 'Gambar fitur',
+            'item.specs.*.label' => 'Label spesifikasi',
+            'item.specs.*.value' => 'Nilai spesifikasi',
             'item_image' => 'Gambar produk',
         ]);
 
@@ -829,7 +961,7 @@ class AdminContentController extends Controller
     /**
      * Get comparison item data from the request.
      *
-     * @return array<string, string>
+     * @return array<string, mixed>
      */
     private function comparisonData(Request $request): array
     {
@@ -839,7 +971,78 @@ class AdminContentController extends Controller
             'description' => (string) $request->input('item.description', ''),
             'url' => (string) $request->input('item.url', ''),
             'status' => (string) $request->input('item.status'),
+            'features' => collect($request->input('item.features', []))
+                ->filter(fn ($feature): bool => is_array($feature) && trim((string) ($feature['title'] ?? '')) !== '')
+                ->map(fn (array $feature): array => [
+                    'image' => (string) ($feature['image'] ?? ''),
+                    'title' => trim((string) $feature['title']),
+                    'text' => trim((string) ($feature['text'] ?? '')),
+                ])
+                ->all(),
+            'specs' => collect($request->input('item.specs', []))
+                ->filter(fn ($spec): bool => is_array($spec) && trim((string) ($spec['label'] ?? '')) !== '')
+                ->mapWithKeys(fn (array $spec): array => [
+                    trim((string) $spec['label']) => trim((string) ($spec['value'] ?? '')),
+                ])
+                ->all(),
         ];
+    }
+
+    /**
+     * Store uploaded comparison feature images and keep existing paths.
+     *
+     * @param  list<array<string, string>>  $features
+     * @param  list<array<string, string>>  $oldFeatures
+     * @return list<array<string, string>>
+     */
+    private function comparisonFeatureImages(Request $request, array $features, array $oldFeatures = []): array
+    {
+        foreach ($features as $index => &$feature) {
+            $oldPath = (string) ($feature['image'] ?: ($oldFeatures[$index]['image'] ?? ''));
+            $file = $request->file("feature_images.{$index}");
+
+            if ($file === null) {
+                $feature['image'] = $oldPath;
+
+                continue;
+            }
+
+            $storedPath = 'storage/'.$file->store('cms', 'public');
+
+            if (str_starts_with($oldPath, 'storage/cms/')) {
+                Storage::disk('public')->delete(str_replace('storage/', '', $oldPath));
+            }
+
+            $feature['image'] = $storedPath;
+        }
+
+        return $features;
+    }
+
+    /**
+     * Get products available for the comparison dropdown.
+     *
+     * @return array<string, array<string, mixed>>
+     */
+    private function comparisonProducts(): array
+    {
+        $catalog = collect(CmsSection::catalogProducts($this->content('products.catalog')))
+            ->mapWithKeys(fn (array $product): array => [
+                $product['slug'] => [
+                    'name' => $product['name'],
+                    'category' => $product['category'],
+                    'image' => $product['image'],
+                ],
+            ]);
+
+        $configured = collect(config('products.details', []))
+            ->map(fn (array $product): array => [
+                'name' => $product['name'] ?? '',
+                'category' => $product['category'] ?? '',
+                'image' => $product['image'] ?? '',
+            ]);
+
+        return $catalog->union($configured)->all();
     }
 
     /**
@@ -1278,6 +1481,139 @@ class AdminContentController extends Controller
         ];
     }
 
+    public function productIndex(): View
+    {
+        $section = 'products.catalog';
+        $config = $this->sectionConfig($section);
+        $data = $this->content($section);
+        $items = CmsSection::catalogProducts($data);
+
+        return view('admin.content.products', compact('section', 'config', 'data', 'items'));
+    }
+
+    public function createProduct(): View
+    {
+        $this->sectionConfig('products.catalog');
+        $categories = collect(CmsSection::productCategories($this->content('products.categories')));
+
+        return view('admin.content.product-edit', [
+            'item' => ['id' => 0, 'name' => '', 'slug' => '', 'category' => '', 'brand' => 'MKCELLS', 'description' => '', 'image' => '', 'status' => 'draft'],
+            'categories' => $categories,
+            'isCreating' => true,
+        ]);
+    }
+
+    public function storeProduct(Request $request): RedirectResponse
+    {
+        $section = 'products.catalog';
+        $this->sectionConfig($section);
+        $this->validateProduct($request);
+        $data = $this->content($section);
+        $items = CmsSection::catalogProducts($data);
+        $id = max(array_column($items, 'id') ?: [0]) + 1;
+        $item = $this->productData($request);
+        $item['image'] = $this->bundleImage($request, null, 'item_image') ?? '';
+        $items[] = ['id' => $id] + $item;
+        $data['items'] = $items;
+        $this->saveSection($section, $data);
+
+        return redirect()->route('admin.content.product.index')->with('status', __('Produk berhasil ditambahkan.'));
+    }
+
+    public function editProduct(int $item): View
+    {
+        $this->sectionConfig('products.catalog');
+        $data = $this->content('products.catalog');
+        $product = collect(CmsSection::catalogProducts($data))->firstWhere('id', $item);
+        abort_if($product === null, 404);
+        $categories = collect(CmsSection::productCategories($this->content('products.categories')));
+
+        return view('admin.content.product-edit', ['item' => $product, 'categories' => $categories, 'isCreating' => false]);
+    }
+
+    public function productDetail(int $item): View
+    {
+        $this->sectionConfig('products.catalog');
+        $product = collect(CmsSection::catalogProducts($this->content('products.catalog')))->firstWhere('id', $item);
+        abort_if($product === null, 404);
+        $category = collect(CmsSection::productCategories($this->content('products.categories')))->firstWhere('slug', $product['category']);
+
+        return view('admin.content.product-detail', ['item' => $product, 'category' => $category['name'] ?? $product['category']]);
+    }
+
+    public function updateProduct(Request $request, int $item): RedirectResponse
+    {
+        $section = 'products.catalog';
+        $this->sectionConfig($section);
+        $this->validateProduct($request);
+        $data = $this->content($section);
+        $items = CmsSection::catalogProducts($data);
+        $index = collect($items)->search(fn (array $row): bool => $row['id'] === $item);
+        abort_if($index === false, 404);
+        $product = $this->productData($request);
+        $product['image'] = $this->bundleImage($request, $items[$index]['image'] ?? null, 'item_image') ?? '';
+        $items[$index] = ['id' => $item] + $product;
+        $data['items'] = $items;
+        $this->saveSection($section, $data);
+
+        return redirect()->route('admin.content.product.index')->with('status', __('Produk berhasil diperbarui.'));
+    }
+
+    public function deleteProduct(int $item): RedirectResponse
+    {
+        $section = 'products.catalog';
+        $this->sectionConfig($section);
+        $data = $this->content($section);
+        $items = CmsSection::catalogProducts($data);
+        $product = collect($items)->firstWhere('id', $item);
+        abort_if($product === null, 404);
+        if (str_starts_with($product['image'], 'storage/cms/')) {
+            Storage::disk('public')->delete(str_replace('storage/', '', $product['image']));
+        }
+        $data['items'] = array_values(array_filter($items, fn (array $row): bool => $row['id'] !== $item));
+        $this->saveSection($section, $data);
+
+        return redirect()->route('admin.content.product.index')->with('status', __('Produk berhasil dihapus.'));
+    }
+
+    private function validateProduct(Request $request): void
+    {
+        $categorySlugs = collect(CmsSection::productCategories($this->content('products.categories')))->pluck('slug')->all();
+        $request->validate([
+            'item.name' => ['required', 'string', 'max:120'],
+            'item.slug' => ['required', 'string', 'max:120', 'regex:/^[a-z0-9]+(?:-[a-z0-9]+)*$/'],
+            'item.category' => ['required', Rule::in($categorySlugs)],
+            'item.brand' => ['nullable', 'string', 'max:80'],
+            'item.description' => ['required', 'string', 'max:300'],
+            'item.status' => ['required', Rule::in(['published', 'draft'])],
+            'item_image' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:4096'],
+        ]);
+        $items = CmsSection::catalogProducts($this->content('products.catalog'));
+        $existingProduct = collect($items)->firstWhere('id', (int) $request->route('item'));
+        $slugIsUsedByStaticProduct = array_key_exists((string) $request->input('item.slug'), config('products.details', []))
+            && ($existingProduct['slug'] ?? null) !== $request->input('item.slug');
+        if ($slugIsUsedByStaticProduct
+            || collect($items)->contains(fn (array $row): bool => $row['slug'] === $request->input('item.slug') && $row['id'] !== (int) $request->route('item'))) {
+            throw ValidationException::withMessages(['item.slug' => __('Slug produk sudah digunakan.')]);
+        }
+        if ($request->isMethod('post') && ! $request->hasFile('item_image')) {
+            throw ValidationException::withMessages(['item_image' => __('Gambar produk wajib diunggah.')]);
+        }
+    }
+
+    /** @return array<string, string> */
+    private function productData(Request $request): array
+    {
+        return [
+            'name' => (string) $request->input('item.name'),
+            'slug' => (string) $request->input('item.slug'),
+            'category' => (string) $request->input('item.category'),
+            'brand' => (string) ($request->input('item.brand') ?: 'MKCELLS'),
+            'description' => (string) $request->input('item.description'),
+            'status' => (string) $request->input('item.status'),
+        ];
+    }
+
     /**
      * List product categories used by the Our Products segment.
      */
@@ -1289,7 +1625,13 @@ class AdminContentController extends Controller
         $data = $this->content($section);
         $items = CmsSection::productCategories($data);
         $record = CmsSection::query()->where('key', CmsSection::storageKey($section, $this->contentLocale()))->first();
-        $counts = collect(config('products.details', []))->countBy('category');
+        $catalogCounts = collect(CmsSection::catalogProducts($this->content('products.catalog')))
+            ->where('status', 'published')
+            ->countBy('category');
+        $counts = collect();
+        foreach ($items as $category) {
+            $counts[$category['name']] = $catalogCounts[$category['slug']] ?? 0;
+        }
 
         return view('admin.content.product-categories', compact('section', 'config', 'data', 'items', 'record', 'counts'));
     }

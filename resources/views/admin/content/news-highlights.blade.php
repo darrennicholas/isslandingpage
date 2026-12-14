@@ -4,10 +4,12 @@
 
 @section('content')
     @php
-        $autoHighlights = collect(\App\Models\CmsSection::publicationItems(\App\Models\CmsSection::content('news.publications')))
+        $publicationOptions = collect(\App\Models\CmsSection::publicationItems(\App\Models\CmsSection::content('news.publications')))
             ->where('status', 'published')
-            ->sortBy(fn (array $item): int => ($item['type'] ?? 'berita') === 'berita' ? 0 : 1)
-            ->take(2)
+            ->values();
+        $selectedHighlights = collect([1, 2])
+            ->map(fn (int $index) => $publicationOptions->firstWhere('slug', $data["highlight_{$index}_slug"] ?? ''))
+            ->filter()
             ->values();
     @endphp
 
@@ -100,9 +102,49 @@
                 <div class="flex items-start gap-3">
                     <span class="grid h-9 w-9 shrink-0 place-items-center rounded-[8px] bg-forest-50 text-forest-700"><x-icon name="newspaper" class="h-4 w-4" /></span>
                     <div>
-                        <h2 class="text-[13px] font-extrabold text-forest-950">{{ __('Sorotan Kanan Otomatis') }}</h2>
-                        <p class="mt-1 text-[11px] leading-5 text-[#7B8A83]">{{ __('Dua kartu kecil di sisi kanan diambil otomatis dari publikasi Berita di menu Ruang Publikasi. Ubah gambar dan teksnya melalui menu Ruang Publikasi.') }}</p>
+                        <h2 class="text-[13px] font-extrabold text-forest-950">{{ __('Sorotan Kanan') }}</h2>
+                        <p class="mt-1 text-[11px] leading-5 text-[#7B8A83]">{{ __('Pilih dua publikasi dari Berita & Artikel untuk kartu kecil di sisi kanan.') }}</p>
                     </div>
+                </div>
+
+                <div class="mt-5 grid gap-4 sm:grid-cols-2">
+                    @for ($index = 1; $index <= 2; $index++)
+                        <div>
+                            <label for="field-highlight-{{ $index }}-slug" class="block text-[11px] font-bold text-[#21362D]">{{ __('Sorotan') }} {{ $index }}</label>
+                            <select id="field-highlight-{{ $index }}-slug" name="fields[highlight_{{ $index }}_slug]" data-highlight-select="{{ $index }}" class="mt-1.5 h-10 w-full rounded-[7px] border border-[#DDE7E1] bg-white px-3 text-sm text-[#21362D] focus:border-forest-500 focus:outline-none focus:ring-2 focus:ring-forest-500/10">
+                                <option value="">— {{ __('Tidak dipilih') }} —</option>
+                                @foreach ($publicationOptions as $publication)
+                                    <option
+                                        value="{{ $publication['slug'] }}"
+                                        data-image="{{ asset($publication['image']) }}"
+                                        data-category="{{ $publication['category'] }}"
+                                        data-tag="{{ $publication['tag'] }}"
+                                        data-title="{{ $publication['title'] }}"
+                                        @selected(old("fields.highlight_{$index}_slug", $data["highlight_{$index}_slug"] ?? '') === $publication['slug'])
+                                    >{{ $publication['title'] }} — {{ $publication['category'] }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                    @endfor
+                </div>
+
+                <div class="mt-4 grid gap-3 sm:grid-cols-2">
+                    @for ($index = 1; $index <= 2; $index++)
+                        @php
+                            $selectedSlug = old("fields.highlight_{$index}_slug", $data["highlight_{$index}_slug"] ?? '');
+                            $selectedHighlight = $publicationOptions->firstWhere('slug', $selectedSlug);
+                        @endphp
+                        <div class="flex gap-2 rounded-[7px] border border-[#E1E8E3] p-2" data-highlight-preview="{{ $index }}">
+                            <span class="block h-12 w-16 shrink-0 overflow-hidden rounded-[4px] bg-[#F5F8F6]" style="height: 3rem; width: 4rem; overflow: hidden;">
+                                <img src="{{ $selectedHighlight ? asset($selectedHighlight['image']) : '' }}" alt="" class="block h-full w-full object-cover {{ $selectedHighlight ? '' : 'hidden' }}" style="display: block; width: 100%; height: 100%; object-fit: cover;" data-highlight-image>
+                            </span>
+                            <div class="min-w-0">
+                                <p class="text-[7px] font-bold uppercase tracking-[0.1em] text-[#1B84A3]" data-highlight-meta>{{ $selectedHighlight ? $selectedHighlight['category'].' · '.$selectedHighlight['tag'] : '' }}</p>
+                                <p class="mt-0.5 text-[9px] font-semibold leading-4 text-[#0A303E]" data-highlight-title>{{ $selectedHighlight['title'] ?? '' }}</p>
+                                <p class="mt-0.5 text-[8px] text-[#8C9B94] {{ $selectedHighlight ? 'hidden' : '' }}" data-highlight-empty>{{ __('Belum dipilih') }}</p>
+                            </div>
+                        </div>
+                    @endfor
                 </div>
             </section>
 
@@ -140,7 +182,7 @@
                                 </div>
                             </div>
 
-                            @foreach ($autoHighlights as $highlight)
+                            @forelse ($selectedHighlights as $highlight)
                                 <div class="mt-2 flex gap-2 rounded-[6px] border border-[#E1E8E3] p-1.5">
                                     <span class="block h-12 w-16 shrink-0 overflow-hidden rounded-[4px] bg-[#F5F8F6]" style="height: 3rem; width: 4rem; overflow: hidden;">
                                         <img src="{{ asset($highlight['image']) }}" alt="" class="block h-full w-full object-cover" style="display: block; width: 100%; height: 100%; object-fit: cover;">
@@ -150,7 +192,9 @@
                                         <p class="mt-0.5 text-[9px] font-semibold leading-4 text-[#0A303E]">{{ $highlight['title'] }}</p>
                                     </div>
                                 </div>
-                            @endforeach
+                            @empty
+                                <p class="mt-2 text-[9px] text-[#8C9B94]">{{ __('Belum ada sorotan kanan yang dipilih.') }}</p>
+                            @endforelse
                         </div>
                     </div>
 
@@ -178,6 +222,33 @@
                 document.querySelectorAll(`[data-news-highlight-preview="${input.dataset.newsHighlightInput}"]`).forEach((image) => {
                     image.src = previewUrl;
                 });
+            });
+        });
+
+        document.querySelectorAll('[data-highlight-select]').forEach((select) => {
+            select.addEventListener('change', () => {
+                const preview = document.querySelector(`[data-highlight-preview="${select.dataset.highlightSelect}"]`);
+                if (!preview) return;
+
+                const option = select.selectedOptions[0];
+                const image = preview.querySelector('[data-highlight-image]');
+                const meta = preview.querySelector('[data-highlight-meta]');
+                const title = preview.querySelector('[data-highlight-title]');
+                const empty = preview.querySelector('[data-highlight-empty]');
+
+                if (!select.value) {
+                    image.classList.add('hidden');
+                    empty.classList.remove('hidden');
+                    meta.textContent = '';
+                    title.textContent = '';
+                    return;
+                }
+
+                image.src = option.dataset.image;
+                image.classList.remove('hidden');
+                empty.classList.add('hidden');
+                meta.textContent = `${option.dataset.category} · ${option.dataset.tag}`;
+                title.textContent = option.dataset.title;
             });
         });
     </script>

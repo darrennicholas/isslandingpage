@@ -124,16 +124,21 @@ class CmsSection extends Model
             }
 
             if (array_is_list($value) && array_is_list($shared[$key])) {
-                foreach ($value as $index => $item) {
-                    if (! is_array($item)) {
-                        continue;
-                    }
+                $localizedItems = collect($value);
+                $sharedItems = collect($shared[$key]);
 
-                    $sharedItem = static::matchingSharedItem($item, $shared[$key], $index);
+                if ($sharedItems->every(fn ($item): bool => is_array($item))
+                    && $localizedItems->every(fn ($item): bool => is_array($item))) {
+                    $localized[$key] = $sharedItems
+                        ->values()
+                        ->map(function (array $sharedItem, int $index) use ($value): array {
+                            $localizedItem = static::matchingSharedItem($sharedItem, $value, $index);
 
-                    if ($sharedItem !== null) {
-                        $localized[$key][$index] = static::syncSharedFields($item, $sharedItem);
-                    }
+                            return $localizedItem !== null
+                                ? static::syncSharedFields($localizedItem, $sharedItem)
+                                : $sharedItem;
+                        })
+                        ->all();
                 }
 
                 continue;
@@ -143,7 +148,7 @@ class CmsSection extends Model
         }
 
         foreach ($shared as $key => $value) {
-            if (! array_key_exists($key, $localized) && static::isSharedFieldKey((string) $key)) {
+            if (! array_key_exists($key, $localized)) {
                 $localized[$key] = $value;
             }
         }
@@ -190,6 +195,7 @@ class CmsSection extends Model
             || $key === 'panel_icon'
             || in_array($key, ['active', 'canonical_url', 'count', 'email', 'event_date', 'icon', 'id', 'left', 'page', 'phone', 'phone_number', 'position', 'robots_index', 'slug', 'sort_order', 'status', 'text_alignment', 'top', 'type', 'value', 'whatsapp', 'year'], true)
             || str_ends_with($key, '_position')
+            || str_ends_with($key, '_slug')
             || str_ends_with($key, '_url')
             || str_ends_with($key, '_value')
             || str_ends_with($key, '_suffix')
@@ -347,6 +353,31 @@ class CmsSection extends Model
     }
 
     /**
+     * Get catalog products with normalized IDs and statuses.
+     *
+     * @param  array<string, mixed>  $data
+     * @return list<array<string, mixed>>
+     */
+    public static function catalogProducts(array $data): array
+    {
+        return collect($data['items'] ?? [])
+            ->filter(fn ($item): bool => is_array($item))
+            ->values()
+            ->map(fn (array $item, int $index): array => [
+                ...$item,
+                'id' => (int) ($item['id'] ?? $index + 1),
+                'name' => $item['name'] ?? '',
+                'slug' => $item['slug'] ?? '',
+                'category' => $item['category'] ?? '',
+                'brand' => $item['brand'] ?? 'MKCELLS',
+                'description' => $item['description'] ?? '',
+                'image' => $item['image'] ?? '',
+                'status' => $item['status'] ?? 'draft',
+            ])
+            ->all();
+    }
+
+    /**
      * Get product comparison items with normalized IDs and statuses.
      *
      * @param  array<string, mixed>  $data
@@ -365,6 +396,8 @@ class CmsSection extends Model
                 'description' => $item['description'] ?? '',
                 'image' => $item['image'] ?? '',
                 'url' => $item['url'] ?? '',
+                'features' => is_array($item['features'] ?? null) ? array_values($item['features']) : [],
+                'specs' => is_array($item['specs'] ?? null) ? $item['specs'] : [],
                 'status' => $item['status'] ?? 'published',
             ])
             ->all();

@@ -22,17 +22,18 @@
             ->where('status', 'published')
             ->values();
         $categoryNames = $productCategories->pluck('name', 'slug');
-        $products = collect([
-            ['slug' => 'mk-hd2', 'name' => 'MK-HD2', 'filter' => 'hemodialisa', 'image' => 'images/products/mk-hd2-product.png', 'desc' => 'Mesin Hemodialisa'],
-            ['slug' => 'mk-hd1', 'name' => 'MK-HD1', 'filter' => 'hemodialisa', 'image' => 'images/products/mk-hd1-product.png', 'desc' => 'Mesin Hemodialisa'],
-            ['slug' => 'typhoid-igg-igm', 'name' => 'Typhoid IgG/IgM', 'filter' => 'rapid', 'image' => 'images/products/typhoid.png', 'desc' => 'Rapid Test Typhoid'],
-            ['slug' => 'malaria-pvpf', 'name' => 'Malaria P. vivax/P. falciparum', 'filter' => 'rapid', 'image' => 'images/products/malaria-pvpf.png', 'desc' => 'Rapid Test Malaria'],
-            ['slug' => 'malaria-pfpan', 'name' => 'Malaria Pf/Pan', 'filter' => 'rapid', 'image' => 'images/products/malaria-pfpan.png', 'desc' => 'Rapid Test Malaria'],
-            ['slug' => 'mk-bc01', 'name' => 'MK-BC01', 'filter' => 'patient-care', 'image' => 'images/products/mkcells-bedside-cabinet.png', 'desc' => 'Bedside Cabinet'],
-            ['slug' => 'mk-3c', 'name' => 'MK-3C', 'filter' => 'patient-care', 'image' => 'images/products/mkcells-hospital-bed.png', 'desc' => 'Hospital Bed'],
-            ['slug' => 'mk-bs25a', 'name' => 'MK-BS25A', 'filter' => 'patient-care', 'image' => 'images/products/mkcells-baby-scale.png', 'desc' => 'Baby Scale'],
-            ['slug' => 'mkcells-patient-monitor', 'name' => 'Patient Monitor', 'filter' => 'patient-care', 'image' => 'images/products/mkcells-patient-monitor.png', 'desc' => 'Patient Monitor'],
-        ])->filter(fn (array $product): bool => $productCategories->contains('slug', $product['filter']))->values();
+        $products = collect(\App\Models\CmsSection::catalogProducts(\App\Models\CmsSection::content('products.catalog')))
+            ->where('status', 'published')
+            ->map(fn (array $product): array => [
+                'slug' => $product['slug'],
+                'name' => $product['name'],
+                'filter' => $product['category'],
+                'image' => $product['image'],
+                'desc' => $product['description'],
+                'brand' => $product['brand'],
+            ])
+            ->filter(fn (array $product): bool => $productCategories->contains('slug', $product['filter']))
+            ->values();
     @endphp
     {{-- Hero --}}
     @if (($productsHero['status'] ?? 'published') === 'published')
@@ -195,7 +196,7 @@
                             <img src="{{ asset($product['image']) }}" alt="{{ $product['name'] }}" class="h-full w-full object-cover object-[center_30%] transition duration-300 group-hover:scale-[1.02]" loading="lazy">
                         </div>
                         <div class="p-4">
-                            <p class="text-[8px] font-bold uppercase tracking-[0.14em] text-[#1B84A3]">{{ __(config('products.details.'.$product['slug'].'.brand', 'MKCELLS')) }}</p>
+                            <p class="text-[8px] font-bold uppercase tracking-[0.14em] text-[#1B84A3]">{{ __($product['brand'] ?? config('products.details.'.$product['slug'].'.brand', 'MKCELLS')) }}</p>
                             <h3 class="mt-1 font-serif text-[1.1rem] font-medium leading-tight text-[#0A303E]">{{ __($product['name']) }}</h3>
                             <p class="mt-1 text-[10px] leading-4 text-[#5B6B70]">{{ __($product['desc']) }}</p>
                             <a href="{{ route('product.show', $product['slug']) }}" class="mt-4 flex items-center justify-between gap-3 border-t border-[#ECF0F1] pt-3 text-[10px] font-semibold text-[#1B84A3] transition hover:text-[#0A303E]">
@@ -367,7 +368,43 @@
                     ],
                 ],
             ];
-            $compareDefaults = $comparisonItems->pluck('slug')->all();
+            $comparisonOptions = $products
+                ->map(fn (array $product): array => [
+                    'slug' => $product['slug'],
+                    'name' => $product['name'],
+                    'description' => $product['desc'] ?? '',
+                    'image' => $product['image'],
+                    'url' => route('product.show', $product['slug']),
+                ])
+                ->values();
+
+            foreach ($comparisonItems as $comparisonItem) {
+                if (! $comparisonOptions->contains('slug', $comparisonItem['slug'])) {
+                    $comparisonOptions->push($comparisonItem);
+                }
+            }
+
+            if ($comparisonOptions->isEmpty()) {
+                $comparisonOptions = $comparisonItems->values();
+            }
+
+            $comparisonDefaults = collect();
+
+            foreach ($comparisonItems as $comparisonItem) {
+                if ($comparisonOptions->contains('slug', $comparisonItem['slug'])) {
+                    $comparisonDefaults->push($comparisonItem['slug']);
+                }
+            }
+
+            foreach ($comparisonOptions as $comparisonOption) {
+                if ($comparisonDefaults->count() >= 3) {
+                    break;
+                }
+
+                if (! $comparisonDefaults->contains($comparisonOption['slug'])) {
+                    $comparisonDefaults->push($comparisonOption['slug']);
+                }
+            }
         @endphp
 
         <div class="mx-auto w-full max-w-[1200px] px-6 lg:px-8">
@@ -381,60 +418,82 @@
             </div>
 
             <div class="mt-10 grid gap-10 md:grid-cols-3 md:gap-6 lg:mt-14 lg:gap-8">
-                @foreach ($comparisonItems as $comparisonItem)
-                    @php $default = $comparisonItem['slug']; @endphp
+                @foreach ($comparisonDefaults as $columnIndex => $default)
                     <div data-compare-column>
                         <label class="relative block">
                             <span class="sr-only">{{ __('Pilih produk') }}</span>
                             <select data-compare-select class="h-12 w-full appearance-none rounded-[2px] border border-[#D5DEE0] bg-white px-4 pr-10 text-sm font-semibold text-[#0A303E] focus:border-[#1B84A3] focus:outline-none">
-                                @foreach ($comparisonItems as $optionItem)
+                                @foreach ($comparisonOptions as $optionItem)
                                     <option value="{{ $optionItem['slug'] }}" @selected($optionItem['slug'] === $default)>{{ __($optionItem['name']) }}</option>
                                 @endforeach
                             </select>
-                            <x-icon name="chevron-down" class="pointer-events-none absolute right-4 top-1/2 h-4 w-4 -translate-y-1/2 text-[#0A303E]" />
                         </label>
 
-                        @foreach ($comparisonItems as $panelItem)
+                        @foreach ($comparisonOptions as $panelItem)
                             @php
                                 $slug = $panelItem['slug'];
-                                $compareProduct = $compareProducts[$slug] ?? ['features' => [], 'specs' => []];
+                                $compareProduct = array_replace(
+                                    [
+                                        'image' => $panelItem['image'] ?? '',
+                                        'description' => $panelItem['description'] ?? '',
+                                        'features' => [],
+                                        'specs' => [],
+                                    ],
+                                    $compareProducts[$slug] ?? [],
+                                );
+
+                                if (! empty($panelItem['features'])) {
+                                    $compareProduct['features'] = $panelItem['features'];
+                                }
+
+                                if (! empty($panelItem['specs'])) {
+                                    $compareProduct['specs'] = $panelItem['specs'];
+                                }
+
+                                $compareUrl = $panelItem['url'] ?: route('product.show', $slug);
                             @endphp
                             <div data-compare-panel="{{ $slug }}" class="{{ $slug === $default ? '' : 'hidden' }}">
                                 <div class="mt-6 flex h-[240px] items-center justify-center sm:h-[260px]">
-                                    <img src="{{ asset($panelItem['image']) }}" alt="{{ $panelItem['name'] }}" class="max-h-full w-auto max-w-full object-contain" loading="lazy">
+                                    <img src="{{ asset($compareProduct['image']) }}" alt="{{ $panelItem['name'] }}" class="max-h-full w-auto max-w-full object-contain" loading="lazy">
                                 </div>
 
-                                <p class="mt-5 text-center text-[13px] leading-6 text-[#5B6B70]">{{ __($panelItem['description']) }}</p>
+                                <p class="mt-5 text-center text-[13px] leading-6 text-[#5B6B70]">{{ __($compareProduct['description']) }}</p>
 
                                 <div class="mt-4 flex justify-center">
-                                    <a href="{{ url($panelItem['url'] ?: route('product.show', $slug)) }}" class="inline-flex items-center gap-2 text-[11px] font-semibold text-[#0A303E] transition hover:text-[#1B84A3]">
+                                    <a href="{{ url($compareUrl) }}" class="inline-flex items-center gap-2 text-[11px] font-semibold text-[#0A303E] transition hover:text-[#1B84A3]">
                                         {{ __('View product profile') }}
                                         <x-icon name="arrow-up-right" class="h-3.5 w-3.5" />
                                     </a>
                                 </div>
 
-                                <h3 class="mt-10 pb-2 text-center text-[12px] font-bold uppercase tracking-[0.12em] text-[#0A303E]">{{ __('Key Features') }}</h3>
-                                <ul class="mt-6 space-y-6">
-                                    @foreach ($compareProduct['features'] as $feature)
-                                        <li class="text-center">
-                                            <img src="{{ asset($feature['image']) }}" alt="" class="mx-auto h-12 w-auto object-contain" loading="lazy">
-                                            <p class="mt-3 text-[12px] font-bold leading-5 text-[#0A303E]">{{ __($feature['title']) }}</p>
-                                            @isset($feature['text'])
-                                                <p class="mt-0.5 text-[10px] leading-4 text-[#5B6B70]">{{ __($feature['text']) }}</p>
-                                            @endisset
-                                        </li>
-                                    @endforeach
-                                </ul>
+                                @if (! empty($compareProduct['features']))
+                                    <h3 class="mt-10 pb-2 text-center text-[12px] font-bold uppercase tracking-[0.12em] text-[#0A303E]">{{ __('Key Features') }}</h3>
+                                    <ul class="mt-6 space-y-6">
+                                        @foreach ($compareProduct['features'] as $feature)
+                                            <li class="text-center">
+                                                @if (! empty($feature['image']))
+                                                    <img src="{{ asset($feature['image']) }}" alt="" class="mx-auto h-12 w-auto object-contain" loading="lazy">
+                                                @endif
+                                                <p class="mt-3 text-[12px] font-bold leading-5 text-[#0A303E]">{{ __($feature['title']) }}</p>
+                                                @isset($feature['text'])
+                                                    <p class="mt-0.5 text-[10px] leading-4 text-[#5B6B70]">{{ __($feature['text']) }}</p>
+                                                @endisset
+                                            </li>
+                                        @endforeach
+                                    </ul>
+                                @endif
 
-                                <h3 class="mt-10 pb-2 text-center text-[12px] font-bold uppercase tracking-[0.12em] text-[#0A303E]">{{ __('Spesifikasi') }}</h3>
-                                <dl class="mt-2 text-[12px]">
-                                    @foreach ($compareProduct['specs'] as $label => $value)
-                                        <div class="border-b border-[#E3E9EA] py-2.5 text-center">
-                                            <dt class="font-semibold text-[#0A303E]">{{ __($label) }}</dt>
-                                            <dd class="mt-0.5 text-[#5B6B70]">{{ $value }}</dd>
-                                        </div>
-                                    @endforeach
-                                </dl>
+                                @if (! empty($compareProduct['specs']))
+                                    <h3 class="mt-10 pb-2 text-center text-[12px] font-bold uppercase tracking-[0.12em] text-[#0A303E]">{{ __('Spesifikasi') }}</h3>
+                                    <dl class="mt-2 text-[12px]">
+                                        @foreach ($compareProduct['specs'] as $label => $value)
+                                            <div class="border-b border-[#E3E9EA] py-2.5 text-center">
+                                                <dt class="font-semibold text-[#0A303E]">{{ __($label) }}</dt>
+                                                <dd class="mt-0.5 text-[#5B6B70]">{{ $value }}</dd>
+                                            </div>
+                                        @endforeach
+                                    </dl>
+                                @endif
                             </div>
                         @endforeach
                     </div>

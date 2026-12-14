@@ -1,3 +1,5 @@
+import './dropdown';
+
 const header = document.getElementById('site-header');
 const menuButton = document.getElementById('menu-toggle');
 const mobileMenu = document.getElementById('mobile-menu');
@@ -233,7 +235,10 @@ productCategory?.addEventListener('change', () => applyProductFilter(productCate
 productSearch?.addEventListener('input', () => applyProductFilter());
 document.querySelector('[data-product-reset]')?.addEventListener('click', () => {
     if (productSearch) productSearch.value = '';
-    if (productCategory) productCategory.value = 'all';
+    if (productCategory) {
+        productCategory.value = 'all';
+        productCategory.dispatchEvent(new Event('change', { bubbles: true }));
+    }
     applyProductFilter('all');
 });
 
