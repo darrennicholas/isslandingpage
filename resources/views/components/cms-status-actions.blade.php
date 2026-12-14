@@ -12,22 +12,22 @@
     <p class="mt-1 text-[11px] leading-5 text-[#7B8A83]">{{ __('Konten Published tampil di landing page. Draft hanya tersimpan di CMS.') }}</p>
 
     <div class="mt-4 grid gap-3 sm:grid-cols-2">
-        <label class="relative block cursor-pointer">
+        <label class="cms-status-option relative block cursor-pointer">
             <input type="radio" name="{{ $statusField }}" value="published" @checked($status === 'published') class="peer sr-only">
             <span class="flex h-full flex-col rounded-[9px] border border-[#E1E8E3] bg-white p-4 transition peer-checked:border-forest-500 peer-checked:bg-forest-50 peer-checked:ring-2 peer-checked:ring-forest-500/10">
                 <span class="flex items-center gap-2 text-sm font-bold text-forest-950">
-                    <span class="h-2 w-2 rounded-full bg-forest-500"></span>
+                    <span class="cms-status-dot h-2 w-2 rounded-full bg-[#9AA8A1]"></span>
                     {{ __('Published') }}
                 </span>
                 <span class="mt-1 text-[10px] leading-4 text-[#8C9B94]">{{ __($publishedText) }}</span>
             </span>
         </label>
 
-        <label class="relative block cursor-pointer">
+        <label class="cms-status-option relative block cursor-pointer">
             <input type="radio" name="{{ $statusField }}" value="draft" @checked($status === 'draft') class="peer sr-only">
             <span class="flex h-full flex-col rounded-[9px] border border-[#E1E8E3] bg-white p-4 transition peer-checked:border-forest-500 peer-checked:bg-forest-50 peer-checked:ring-2 peer-checked:ring-forest-500/10">
                 <span class="flex items-center gap-2 text-sm font-bold text-forest-950">
-                    <span class="h-2 w-2 rounded-full bg-[#9AA8A1]"></span>
+                    <span class="cms-status-dot h-2 w-2 rounded-full bg-[#9AA8A1]"></span>
                     {{ __('Draft') }}
                 </span>
                 <span class="mt-1 text-[10px] leading-4 text-[#8C9B94]">{{ __($draftText) }}</span>

@@ -440,3 +440,12 @@
     cursor: not-allowed;
     opacity: 0.45;
 }
+
+.cms-status-option .cms-status-dot {
+    background-color: #9aa8a1;
+    transition: background-color 160ms ease;
+}
+
+.cms-status-option input:checked ~ span .cms-status-dot {
+    background-color: #3aa87c;
+}
