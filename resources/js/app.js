@@ -93,13 +93,153 @@ if (counters.length > 0) {
     }
 }
 
+if (!document.body.classList.contains('admin-shell')) {
+    const landingMain = document.querySelector('main');
+
+    if (landingMain) {
+        const isHome = Boolean(landingMain.querySelector('[data-hero]'));
+
+        if (isHome) {
+            landingMain.querySelectorAll(':scope > section:not([data-hero])').forEach((section) => {
+                if (!section.hasAttribute('data-reveal')) {
+                    section.setAttribute('data-reveal', '');
+                }
+            });
+        }
+
+        landingMain.querySelectorAll('section article').forEach((card, index) => {
+            if (card.hasAttribute('data-reveal')) return;
+
+            card.setAttribute('data-reveal', '');
+            card.style.transitionDelay = `${Math.min(index % 4, 3) * 70}ms`;
+        });
+
+        const firstHero = landingMain.querySelector(':scope > section, :scope > header');
+
+        if (!isHome) {
+            firstHero?.querySelectorAll('h1, nav').forEach((element, index) => {
+                element.classList.add('hero-enter');
+                element.style.animationDelay = `${100 + index * 90}ms`;
+            });
+
+            landingMain.querySelectorAll(':scope > section .grid > *').forEach((element, index) => {
+                if (element.hasAttribute('data-reveal')) return;
+
+                element.setAttribute('data-reveal', '');
+                element.style.transitionDelay = `${Math.min(index % 6, 5) * 55}ms`;
+            });
+
+            landingMain.querySelectorAll(':scope > section h1, :scope > section h2, :scope > section h3, :scope > section p, :scope > section img, :scope > section svg').forEach((element, index) => {
+                if (element.closest('[data-reveal]') || firstHero?.contains(element)) return;
+                if (element.classList.contains('landing-hero-bg') || element.classList.contains('hero-slide')) return;
+
+                element.setAttribute('data-reveal', '');
+                element.style.transitionDelay = `${Math.min(index % 6, 5) * 55}ms`;
+            });
+
+            const profileSection = landingMain.querySelector('section[aria-labelledby="profile-title"]');
+            const profileGrid = profileSection?.querySelector('.grid');
+            const profileText = profileGrid?.querySelector(':scope > div');
+
+            if (profileText) {
+                profileText.removeAttribute('data-reveal');
+                profileText.style.transitionDelay = '';
+
+                profileText.querySelectorAll('p, h2, h3').forEach((element, index) => {
+                    element.setAttribute('data-reveal', '');
+                    element.classList.add('reveal-from-bottom');
+                    element.style.transitionDelay = `${index * 70}ms`;
+                });
+            }
+
+            const profileImage = profileGrid?.querySelector(':scope > img');
+
+            if (profileImage) {
+                profileImage.setAttribute('data-reveal', '');
+                profileImage.classList.add('reveal-from-bottom');
+                profileImage.style.transitionDelay = '140ms';
+            }
+
+            const markDirectional = (elements, direction, step = 70) => {
+                [...elements].forEach((element, index) => {
+                    element.setAttribute('data-reveal', '');
+                    element.classList.add(direction);
+                    element.style.transitionDelay = `${index * step}ms`;
+                });
+            };
+
+            const portfolioGrid = landingMain.querySelector('section[aria-labelledby="portfolio-title"] .grid');
+
+            if (portfolioGrid) {
+                const textColumn = portfolioGrid.querySelector(':scope > div');
+
+                if (textColumn) {
+                    textColumn.removeAttribute('data-reveal');
+                    markDirectional(textColumn.querySelectorAll('p, h2, h3'), 'reveal-from-left');
+                }
+
+                const panelColumn = portfolioGrid.lastElementChild;
+
+                if (panelColumn && panelColumn !== textColumn) {
+                    panelColumn.removeAttribute('data-reveal');
+                    markDirectional(panelColumn.querySelectorAll(':scope > div, h3, p, img'), 'reveal-from-right');
+                }
+            }
+
+            const highlightSection = landingMain.querySelector('section[aria-labelledby="featured-title"]');
+
+            if (highlightSection) {
+                const header = highlightSection.querySelector(':scope > div > div.flex');
+                const headerLink = header?.querySelector(':scope > a');
+
+                if (header) {
+                    markDirectional(header.querySelectorAll('p, h2'), 'reveal-from-left');
+                }
+
+                if (headerLink) {
+                    markDirectional([headerLink], 'reveal-from-right', 0);
+                }
+
+                const highlightGrid = highlightSection.querySelector(':scope > div > div.grid');
+                const featuredCard = highlightGrid?.querySelector(':scope > a');
+
+                if (featuredCard) {
+                    markDirectional([featuredCard], 'reveal-from-left', 0);
+                }
+
+                const rightColumn = highlightGrid?.querySelector(':scope > div');
+
+                if (rightColumn) {
+                    rightColumn.removeAttribute('data-reveal');
+                    markDirectional(rightColumn.querySelectorAll(':scope > a, :scope > div'), 'reveal-from-right');
+                }
+            }
+        }
+
+        const hero = landingMain.querySelector('[data-hero]');
+
+        if (hero) {
+            hero.querySelectorAll('h1, p, a').forEach((element, index) => {
+                element.classList.add('hero-enter');
+                element.style.animationDelay = `${120 + Math.min(index, 6) * 90}ms`;
+            });
+        }
+
+        landingMain.querySelectorAll('section > img, header > div > img').forEach((image) => {
+            if (!image.classList.contains('absolute') || !image.classList.contains('object-cover')) return;
+            image.classList.add('landing-hero-bg');
+        });
+    }
+}
+
 const revealItems = document.querySelectorAll('[data-reveal]');
+let revealObserver = null;
 
 if (revealItems.length > 0) {
     if (reduceMotion) {
         revealItems.forEach((item) => item.classList.add('is-visible'));
     } else {
-        const revealObserver = new IntersectionObserver(
+        revealObserver = new IntersectionObserver(
             (entries, observer) => {
                 entries.forEach((entry) => {
                     if (!entry.isIntersecting) return;
@@ -114,6 +254,15 @@ if (revealItems.length > 0) {
         revealItems.forEach((item) => revealObserver.observe(item));
     }
 }
+
+window.addEventListener('pageshow', (event) => {
+    if (!event.persisted || !revealObserver) return;
+
+    document.querySelectorAll('[data-reveal].is-visible').forEach((item) => {
+        item.classList.remove('is-visible');
+        revealObserver.observe(item);
+    });
+});
 
 const heroSlides = [...document.querySelectorAll('.hero-slide')];
 const heroSection = document.querySelector('[data-hero]');

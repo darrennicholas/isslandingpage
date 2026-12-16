@@ -45,6 +45,7 @@
     @endphp
 
     {{-- Hero --}}
+    @if (($hero['status'] ?? 'published') === 'published')
     <section id="beranda" class="relative isolate overflow-hidden bg-[#0A303E] text-white" data-hero>
         <div class="hero-slideshow absolute inset-0" data-hero-slideshow aria-hidden="true">
             @foreach ($heroSlides as $index => $slide)
@@ -107,6 +108,7 @@
             </div>
         </div>
     </section>
+    @endif
 
     {{-- Stats --}}
     @if (($stats['status'] ?? 'published') === 'published')

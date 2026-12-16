@@ -776,7 +776,9 @@ class AdminContentTest extends TestCase
         $this->actingAs($admin)
             ->put('/admin/konten/home.hero', [
                 'fields' => [
+                    'status' => 'published',
                     'eyebrow' => 'Test',
+                    'headline' => "Solusi Baru\nKesehatan\nTerpercaya\nIndonesia",
                     'heading_line_1' => 'Solusi Baru',
                     'heading_line_2' => 'Kesehatan',
                     'heading_line_3' => 'Terpercaya',
@@ -798,7 +800,10 @@ class AdminContentTest extends TestCase
             ->assertRedirect('/admin/konten/home.hero');
 
         $this->assertDatabaseHas('cms_sections', ['key' => 'home.hero']);
-        $this->assertSame('Solusi Baru', CmsSection::content('home.hero')['heading_line_1']);
+        $this->assertSame(
+            "Solusi Baru\nKesehatan\nTerpercaya\nIndonesia",
+            CmsSection::contentFor('home.hero', 'id')['headline'],
+        );
     }
 
     public function test_admin_can_view_bundle_detail_editor(): void

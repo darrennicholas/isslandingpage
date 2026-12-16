@@ -309,73 +309,40 @@
     @if (($productsComparison['status'] ?? 'published') === 'published' && $comparisonItems->isNotEmpty())
     <section id="product-comparison" class="bg-white py-16 lg:py-24" aria-labelledby="compare-title">
         @php
-            $compareProducts = [
-                'mk-hdf' => [
-                    'name' => 'MK-HDF',
-                    'image' => 'images/products/mk-hdf-product.png',
-                    'description' => 'MKCELLS MK-HDF Online is a modern hemodialysis machine equipped with an integrated system, designed to provide safe, efficient, and user-friendly dialysis care.',
-                    'features' => [
-                        ['image' => 'images/products/features/feature-screen.png', 'title' => 'User Friendly Operation Design'],
-                        ['image' => 'images/products/features/feature-balance-system.png', 'title' => 'Advanced Balance System', 'text' => 'Online Adequacy & Quick Dialysate 100 ml/mnt'],
-                        ['image' => 'images/products/features/feature-double-pump.png', 'title' => 'Accurate Double Pump System'],
-                        ['image' => 'images/products/features/feature-filter.png', 'title' => 'Double Ultra Filter Endotoxin'],
-                    ],
-                    'specs' => [
-                        'Blood Flow Rate' => '0.30–600 ml/min',
-                        'Dialysate Flow Rate' => '100–1000 ml/min',
-                        'Display' => '15 inch',
-                        'Dimensions (W × D × H)' => '465 × 785 × 1515 mm',
-                        'Weight' => '87 kg',
-                        'Power Supply' => '50/60 Hz',
-                    ],
-                ],
-                'mk-hd2' => [
-                    'name' => 'MK-HD2',
-                    'image' => 'images/products/mk-hd2-product.png',
-                    'description' => 'MKCELLS MK-HD2 is a modern hemodialysis machine equipped with an integrated system, designed to provide safe, efficient, and user-friendly dialysis care.',
-                    'features' => [
-                        ['image' => 'images/products/features/feature-screen.png', 'title' => 'User Friendly Touch Screen'],
-                        ['image' => 'images/products/features/feature-blood-pump.png', 'title' => 'Accurate Blood Flow Control'],
-                        ['image' => 'images/products/features/feature-safety-system.png', 'title' => 'Integrated Safety System'],
-                        ['image' => 'images/products/features/feature-balance-system.png', 'title' => 'Advanced Balance System', 'text' => 'Online Adequacy & Quick Dialysate 100 ml/mnt'],
-                    ],
-                    'specs' => [
-                        'Blood Flow Rate' => '0.30–600 ml/min',
-                        'Dialysate Flow Rate' => '300–800 ml/min',
-                        'Display' => '12 inch',
-                        'Dimensions (W × D × H)' => '473 × 700 × 1500 mm',
-                        'Weight' => '82 kg',
-                        'Power Supply' => '50/60 Hz',
-                    ],
-                ],
-                'mk-hd1' => [
-                    'name' => 'MK-HD1',
-                    'image' => 'images/products/mk-hd1-product.png',
-                    'description' => 'MK-HD1 is an intelligent hemodialysis system featuring advanced safety monitoring, precise control, and automated operation to deliver reliable and efficient dialysis treatment.',
-                    'features' => [
-                        ['image' => 'images/products/features/feature-screen.png', 'title' => 'User Friendly Touch Screen'],
-                        ['image' => 'images/products/features/feature-blood-pump.png', 'title' => 'Accurate Blood Flow Control'],
-                        ['image' => 'images/products/features/feature-safety-system.png', 'title' => 'Integrated Safety System'],
-                        ['image' => 'images/products/features/feature-balance-system.png', 'title' => 'Advanced Balance System', 'text' => 'Online Adequacy & Quick Dialysate 100 ml/mnt'],
-                    ],
-                    'specs' => [
-                        'Blood Flow Rate' => '0.30–600 ml/min',
-                        'Dialysate Flow Rate' => '300–800 ml/min',
-                        'Display' => '12 inch',
-                        'Dimensions (W × D × H)' => '473 × 700 × 1500 mm',
-                        'Weight' => '82 kg',
-                        'Power Supply' => '50/60 Hz',
-                    ],
-                ],
-            ];
             $comparisonOptions = $products
-                ->map(fn (array $product): array => [
-                    'slug' => $product['slug'],
-                    'name' => $product['name'],
-                    'description' => $product['desc'] ?? '',
-                    'image' => $product['image'],
-                    'url' => route('product.show', $product['slug']),
-                ])
+                ->map(function (array $product) use ($comparisonItems): array {
+                    $option = [
+                        'slug' => $product['slug'],
+                        'name' => $product['name'],
+                        'description' => $product['desc'] ?? '',
+                        'image' => $product['image'],
+                        'url' => route('product.show', $product['slug']),
+                        'features' => [],
+                        'specs' => [],
+                    ];
+
+                    $comparison = $comparisonItems->firstWhere('slug', $product['slug']);
+
+                    if ($comparison === null) {
+                        return $option;
+                    }
+
+                    foreach (['name', 'description', 'image', 'url'] as $field) {
+                        if (trim((string) ($comparison[$field] ?? '')) !== '') {
+                            $option[$field] = $comparison[$field];
+                        }
+                    }
+
+                    if (! empty($comparison['features'])) {
+                        $option['features'] = $comparison['features'];
+                    }
+
+                    if (! empty($comparison['specs'])) {
+                        $option['specs'] = $comparison['specs'];
+                    }
+
+                    return $option;
+                })
                 ->values();
 
             foreach ($comparisonItems as $comparisonItem) {
@@ -388,13 +355,12 @@
                 $comparisonOptions = $comparisonItems->values();
             }
 
-            $comparisonDefaults = collect();
-
-            foreach ($comparisonItems as $comparisonItem) {
-                if ($comparisonOptions->contains('slug', $comparisonItem['slug'])) {
-                    $comparisonDefaults->push($comparisonItem['slug']);
-                }
-            }
+            $comparisonDefaults = $comparisonItems
+                ->pluck('slug')
+                ->filter(fn (string $slug): bool => $comparisonOptions->contains('slug', $slug))
+                ->unique()
+                ->take(3)
+                ->values();
 
             foreach ($comparisonOptions as $comparisonOption) {
                 if ($comparisonDefaults->count() >= 3) {
@@ -432,32 +398,14 @@
                         @foreach ($comparisonOptions as $panelItem)
                             @php
                                 $slug = $panelItem['slug'];
-                                $compareProduct = array_replace(
-                                    [
-                                        'image' => $panelItem['image'] ?? '',
-                                        'description' => $panelItem['description'] ?? '',
-                                        'features' => [],
-                                        'specs' => [],
-                                    ],
-                                    $compareProducts[$slug] ?? [],
-                                );
-
-                                if (! empty($panelItem['features'])) {
-                                    $compareProduct['features'] = $panelItem['features'];
-                                }
-
-                                if (! empty($panelItem['specs'])) {
-                                    $compareProduct['specs'] = $panelItem['specs'];
-                                }
-
                                 $compareUrl = $panelItem['url'] ?: route('product.show', $slug);
                             @endphp
                             <div data-compare-panel="{{ $slug }}" class="{{ $slug === $default ? '' : 'hidden' }}">
                                 <div class="mt-6 flex h-[240px] items-center justify-center sm:h-[260px]">
-                                    <img src="{{ asset($compareProduct['image']) }}" alt="{{ $panelItem['name'] }}" class="max-h-full w-auto max-w-full object-contain" loading="lazy">
+                                    <img src="{{ asset($panelItem['image']) }}" alt="{{ $panelItem['name'] }}" class="max-h-full w-auto max-w-full object-contain" loading="lazy">
                                 </div>
 
-                                <p class="mt-5 text-center text-[13px] leading-6 text-[#5B6B70]">{{ __($compareProduct['description']) }}</p>
+                                <p class="mt-5 text-center text-[13px] leading-6 text-[#5B6B70]">{{ __($panelItem['description']) }}</p>
 
                                 <div class="mt-4 flex justify-center">
                                     <a href="{{ url($compareUrl) }}" class="inline-flex items-center gap-2 text-[11px] font-semibold text-[#0A303E] transition hover:text-[#1B84A3]">
@@ -466,27 +414,27 @@
                                     </a>
                                 </div>
 
-                                @if (! empty($compareProduct['features']))
+                                @if (! empty($panelItem['features']))
                                     <h3 class="mt-10 pb-2 text-center text-[12px] font-bold uppercase tracking-[0.12em] text-[#0A303E]">{{ __('Key Features') }}</h3>
                                     <ul class="mt-6 space-y-6">
-                                        @foreach ($compareProduct['features'] as $feature)
+                                        @foreach ($panelItem['features'] as $feature)
                                             <li class="text-center">
                                                 @if (! empty($feature['image']))
-                                                    <img src="{{ asset($feature['image']) }}" alt="" class="mx-auto h-12 w-auto object-contain" loading="lazy">
+                                                    <img src="{{ asset($feature['image']) }}" alt="{{ $feature['title'] ?? '' }}" class="mx-auto h-12 w-auto object-contain" loading="lazy">
                                                 @endif
-                                                <p class="mt-3 text-[12px] font-bold leading-5 text-[#0A303E]">{{ __($feature['title']) }}</p>
-                                                @isset($feature['text'])
+                                                <p class="mt-3 text-[12px] font-bold leading-5 text-[#0A303E]">{{ __($feature['title'] ?? '') }}</p>
+                                                @if (! empty($feature['text']))
                                                     <p class="mt-0.5 text-[10px] leading-4 text-[#5B6B70]">{{ __($feature['text']) }}</p>
-                                                @endisset
+                                                @endif
                                             </li>
                                         @endforeach
                                     </ul>
                                 @endif
 
-                                @if (! empty($compareProduct['specs']))
+                                @if (! empty($panelItem['specs']))
                                     <h3 class="mt-10 pb-2 text-center text-[12px] font-bold uppercase tracking-[0.12em] text-[#0A303E]">{{ __('Spesifikasi') }}</h3>
                                     <dl class="mt-2 text-[12px]">
-                                        @foreach ($compareProduct['specs'] as $label => $value)
+                                        @foreach ($panelItem['specs'] as $label => $value)
                                             <div class="border-b border-[#E3E9EA] py-2.5 text-center">
                                                 <dt class="font-semibold text-[#0A303E]">{{ __($label) }}</dt>
                                                 <dd class="mt-0.5 text-[#5B6B70]">{{ $value }}</dd>

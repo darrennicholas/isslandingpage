@@ -1,12 +1,12 @@
 @extends('admin.layouts.app')
 
-@section('title', 'Tambah Produk')
+@section('title', 'Daftar Produk')
 
 @section('content')
     <div class="mx-auto w-full max-w-[1200px]">
         <div class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
             <div>
-                <p class="text-[10px] font-bold uppercase tracking-[0.12em] text-[#7B8A83]">{{ __('Konten Landing Page / Produk / Tambah Produk') }}</p>
+                <p class="text-[10px] font-bold uppercase tracking-[0.12em] text-[#7B8A83]">{{ __('Konten Landing Page / Produk / Daftar Produk') }}</p>
                 <h1 class="mt-1 text-[26px] font-extrabold tracking-[-0.03em] text-forest-950 sm:text-[30px]">{{ __('Produk Katalog') }}</h1>
                 <p class="mt-1.5 text-xs leading-5 text-[#7B8A83]">{{ __('Kelola produk yang tampil di katalog halaman Produk Kami.') }}</p>
             </div>

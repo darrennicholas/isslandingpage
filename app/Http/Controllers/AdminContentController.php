@@ -57,6 +57,7 @@ class AdminContentController extends Controller
             'news.hero' => 'admin.content.news-hero',
             'news.highlights' => 'admin.content.news-highlights',
             'news.publications' => 'admin.content.publications',
+            'contact.info' => 'admin.content.contact-info',
             'contact.social' => 'admin.content.contact-social',
             'products.bundles' => 'admin.content.products-bundles',
             default => 'admin.content.edit',

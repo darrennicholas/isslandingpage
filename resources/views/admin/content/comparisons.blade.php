@@ -53,7 +53,7 @@
 
         <div class="mt-4 flex items-start gap-3 rounded-[10px] border border-[#CFE3F5] bg-[#F1F7FD] px-4 py-3">
             <span class="grid h-8 w-8 shrink-0 place-items-center rounded-[8px] bg-white text-[#2B6C9E]"><x-icon name="info" class="h-4 w-4" /></span>
-            <p class="text-[11px] leading-5 text-[#45607A]">{{ __('Tiga produk teratas menjadi kolom awal komparasi. Semua produk di daftar ini tersedia di dropdown dan dapat memiliki spesifikasi sendiri.') }}</p>
+            <p class="text-[11px] leading-5 text-[#45607A]">{{ __('Tiga produk teratas tampil sebagai kolom dan opsi dropdown komparasi di landing page.') }}</p>
         </div>
 
         <section class="mt-4 overflow-hidden rounded-[11px] border border-[#E1E8E3] bg-white">

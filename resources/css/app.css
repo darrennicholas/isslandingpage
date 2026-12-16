@@ -45,6 +45,7 @@
 @layer base {
     html {
         scroll-behavior: smooth;
+        scroll-padding-top: 6rem;
     }
 
     body {
@@ -215,8 +216,8 @@
 
     [data-reveal] {
         opacity: 0;
-        transform: translateY(18px);
-        transition: opacity 700ms cubic-bezier(0.22, 1, 0.36, 1), transform 700ms cubic-bezier(0.22, 1, 0.36, 1);
+        transform: translateY(22px) scale(0.985);
+        transition: opacity 750ms cubic-bezier(0.22, 1, 0.36, 1), transform 750ms cubic-bezier(0.22, 1, 0.36, 1);
     }
 
     [data-reveal].is-visible {
@@ -400,11 +401,33 @@
     position: fixed;
     z-index: 9999;
     overflow-y: auto;
+    overscroll-behavior: contain;
+    scroll-behavior: smooth;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: thin;
+    scrollbar-color: #9ecdb9 transparent;
     border: 1px solid #d7e6dd;
     border-radius: 0.625rem;
     background: #ffffff;
     padding: 0.35rem;
     box-shadow: 0 18px 45px -20px rgba(11, 51, 39, 0.35);
+}
+
+.global-dropdown-panel::-webkit-scrollbar {
+    width: 6px;
+}
+
+.global-dropdown-panel::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+.global-dropdown-panel::-webkit-scrollbar-thumb {
+    border-radius: 999px;
+    background: #9ecdb9;
+}
+
+.global-dropdown-panel::-webkit-scrollbar-thumb:hover {
+    background: #68b594;
 }
 
 .global-dropdown-option {
@@ -448,4 +471,112 @@
 
 .cms-status-option input:checked ~ span .cms-status-dot {
     background-color: #3aa87c;
+}
+
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+    body:not(.admin-shell) main article,
+    body:not(.admin-shell) main section .group {
+        transition: transform 420ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 420ms cubic-bezier(0.22, 1, 0.36, 1), border-color 300ms ease;
+    }
+
+    body:not(.admin-shell) main article:hover,
+    body:not(.admin-shell) main section .group:hover {
+        transform: translateY(-4px);
+    }
+
+    body:not(.admin-shell) main article img,
+    body:not(.admin-shell) main section .group img {
+        transition: transform 700ms cubic-bezier(0.22, 1, 0.36, 1), filter 500ms ease;
+    }
+
+    body:not(.admin-shell) main article:hover img,
+    body:not(.admin-shell) main section .group:hover img {
+        transform: scale(1.035);
+    }
+
+    body:not(.admin-shell) main a.inline-flex,
+    body:not(.admin-shell) main button.inline-flex {
+        transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 240ms ease, background-color 240ms ease, color 240ms ease, border-color 240ms ease;
+    }
+
+    body:not(.admin-shell) main a.inline-flex:hover,
+    body:not(.admin-shell) main button.inline-flex:hover {
+        transform: translateY(-2px);
+    }
+
+    body:not(.admin-shell) main section img:not(.hero-slide) {
+        transition: transform 700ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    body:not(.admin-shell) main section img:not(.hero-slide):hover {
+        transform: scale(1.025);
+    }
+}
+
+@keyframes landing-rise {
+    from {
+        opacity: 0;
+        transform: translateY(18px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+body:not(.admin-shell) .hero-enter {
+    animation: landing-rise 750ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    body:not(.admin-shell) .hero-enter {
+        animation: none;
+    }
+}
+
+@keyframes landing-hero-zoom {
+    from {
+        transform: scale(1.025);
+    }
+    to {
+        transform: scale(1.09);
+    }
+}
+
+body:not(.admin-shell) .landing-hero-bg {
+    pointer-events: none;
+    transform-origin: center;
+    animation: landing-hero-zoom 16s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+body:not(.admin-shell) .hero-slide.is-active {
+    animation: landing-hero-zoom 14s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    body:not(.admin-shell) .landing-hero-bg,
+    body:not(.admin-shell) .hero-slide.is-active {
+        animation: none;
+    }
+}
+
+body:not(.admin-shell) [data-reveal].reveal-from-left {
+    transform: translateX(-28px) translateY(10px) scale(0.99);
+}
+
+body:not(.admin-shell) [data-reveal].reveal-from-right {
+    transform: translateX(28px) translateY(10px) scale(0.99);
+}
+
+body:not(.admin-shell) [data-reveal].reveal-from-left.is-visible,
+body:not(.admin-shell) [data-reveal].reveal-from-right.is-visible {
+    transform: none;
+}
+
+body:not(.admin-shell) [data-reveal].reveal-from-bottom {
+    transform: translateY(30px) scale(0.985);
+}
+
+body:not(.admin-shell) [data-reveal].reveal-from-bottom.is-visible {
+    transform: none;
 }

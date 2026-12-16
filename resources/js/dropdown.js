@@ -99,7 +99,10 @@ const enhanceSelect = (select) => {
             item.classList.toggle('is-active', itemIndex === activeIndex);
         });
 
-        items[activeIndex].scrollIntoView({ block: 'nearest' });
+        items[activeIndex].scrollIntoView({
+            block: 'nearest',
+            behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
+        });
     };
 
     const positionPanel = () => {
@@ -265,7 +268,8 @@ window.addEventListener('resize', () => {
     closeOpenDropdown();
 });
 
-window.addEventListener('scroll', () => {
+window.addEventListener('scroll', (event) => {
     if (!openInstance) return;
+    if (event.target instanceof Node && openInstance.panel.contains(event.target)) return;
     closeOpenDropdown();
 }, true);
