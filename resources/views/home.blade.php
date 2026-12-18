@@ -24,6 +24,10 @@
                 return '#';
             }
 
+            if ($url === '#kontak' || $url === '/#kontak') {
+                return route('contact');
+            }
+
             if (preg_match('/^(https?:\/\/|#|mailto:|tel:)/', $url)) {
                 return $url;
             }
@@ -59,7 +63,7 @@
                 @endphp
                 <img
                     src="{{ asset($slide['image']) }}"
-                    alt=""
+                    alt="{{ $slide['alt'] ?? '' }}"
                     class="hero-slide {{ $index === 0 ? 'is-active' : '' }}"
                     style="object-position: {{ $slidePosition }};"
                     @if ($index === 0) fetchpriority="high" @else loading="lazy" @endif
@@ -318,6 +322,6 @@
         </section>
     @endif
 
-    {{-- Kontak --}}
-    @include('partials.site-contact')
+    {{-- CTA --}}
+    @include('partials.site-cta')
 @endsection

@@ -21,7 +21,7 @@
                 <h1 class="mt-1 text-[26px] font-extrabold tracking-[-0.03em] text-forest-950 sm:text-[30px]">{{ __('Sosial Media & Footer') }}</h1>
                 <p class="mt-1.5 text-xs leading-5 text-[#7B8A83]">{{ $config['description'] }}</p>
             </div>
-            <a href="{{ url('/') }}#kontak" target="_blank" rel="noopener noreferrer" class="inline-flex h-10 shrink-0 items-center gap-2 rounded-[8px] border border-[#DDE7E1] bg-white px-3.5 text-[11px] font-bold text-[#21362D] transition hover:border-forest-300 hover:bg-forest-50">
+            <a href="{{ route('contact') }}" target="_blank" rel="noopener noreferrer" class="inline-flex h-10 shrink-0 items-center gap-2 rounded-[8px] border border-[#DDE7E1] bg-white px-3.5 text-[11px] font-bold text-[#21362D] transition hover:border-forest-300 hover:bg-forest-50">
                 <x-icon name="eye" class="h-3.5 w-3.5 text-forest-700" />
                 {{ __('Pratinjau Footer') }}
             </a>
@@ -127,6 +127,26 @@
                         <div>
                             <label for="field-map-longitude" class="block text-[12px] font-bold text-[#21362D]">{{ __('Longitude') }}</label>
                             <input id="field-map-longitude" type="text" name="fields[map_longitude]" value="{{ old('fields.map_longitude', $data['map_longitude'] ?? '') }}" placeholder="106.7068" class="mt-2 h-11 w-full rounded-[9px] border border-[#DDE7E1] bg-white px-3.5 text-sm text-[#21362D] placeholder:text-[#9AA8A1] focus:border-forest-500 focus:outline-none focus:ring-2 focus:ring-forest-500/10">
+                        </div>
+                    </div>
+                </section>
+
+                <section class="rounded-[11px] border border-[#E1E8E3] bg-white p-5 shadow-[0_2px_10px_-6px_rgba(11,51,39,0.15)] sm:p-6">
+                    <h2 class="text-[15px] font-extrabold text-forest-950">{{ __('Hak Cipta & Kebijakan Privasi') }}</h2>
+                    <p class="mt-1 text-[11px] leading-5 text-[#7B8A83]">{{ __('Atur teks hak cipta dan tautan kebijakan privasi di bagian bawah footer.') }}</p>
+
+                    <div class="mt-5 grid gap-4 sm:grid-cols-2">
+                        <div>
+                            <label for="field-copyright-text" class="block text-[12px] font-bold text-[#21362D]">{{ __('Teks Hak Cipta') }}</label>
+                            <input id="field-copyright-text" type="text" name="fields[copyright_text]" value="{{ old('fields.copyright_text', $data['copyright_text'] ?? '') }}" data-preview-source="copyright_text" class="mt-2 h-11 w-full rounded-[9px] border border-[#DDE7E1] bg-white px-3.5 text-sm text-[#21362D] focus:border-forest-500 focus:outline-none focus:ring-2 focus:ring-forest-500/10">
+                        </div>
+                        <div>
+                            <label for="field-privacy-label" class="block text-[12px] font-bold text-[#21362D]">{{ __('Label Kebijakan Privasi') }}</label>
+                            <input id="field-privacy-label" type="text" name="fields[privacy_label]" value="{{ old('fields.privacy_label', $data['privacy_label'] ?? '') }}" data-preview-source="privacy_label" class="mt-2 h-11 w-full rounded-[9px] border border-[#DDE7E1] bg-white px-3.5 text-sm text-[#21362D] focus:border-forest-500 focus:outline-none focus:ring-2 focus:ring-forest-500/10">
+                        </div>
+                        <div class="sm:col-span-2">
+                            <label for="field-privacy-url" class="block text-[12px] font-bold text-[#21362D]">{{ __('URL Kebijakan Privasi') }}</label>
+                            <input id="field-privacy-url" type="text" name="fields[privacy_url]" value="{{ old('fields.privacy_url', $data['privacy_url'] ?? '') }}" placeholder="/kebijakan-privasi" class="mt-2 h-11 w-full rounded-[9px] border border-[#DDE7E1] bg-white px-3.5 text-sm text-[#21362D] focus:border-forest-500 focus:outline-none focus:ring-2 focus:ring-forest-500/10">
                         </div>
                     </div>
                 </section>

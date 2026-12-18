@@ -885,6 +885,329 @@ class AdminContentTest extends TestCase
         $this->assertSame('MK-HD2 | Spesifikasi tetap', $item['features']);
     }
 
+    public function test_contact_sections_have_publication_status_controls(): void
+    {
+        $admin = User::factory()->admin()->create();
+
+        foreach (['contact.page', 'contact.reach', 'contact.location'] as $section) {
+            $this->actingAs($admin)
+                ->get("/admin/konten/{$section}")
+                ->assertOk()
+                ->assertSee('Status Publikasi');
+        }
+    }
+
+    public function test_draft_contact_sections_are_hidden_on_contact_page(): void
+    {
+        $admin = User::factory()->admin()->create();
+
+        $this->actingAs($admin)
+            ->put('/admin/konten/contact.page', [
+                'fields' => ['status' => 'draft'],
+            ])
+            ->assertRedirect('/admin/konten/contact.page');
+
+        $this->actingAs($admin)
+            ->put('/admin/konten/contact.reach', [
+                'fields' => [
+                    'status' => 'draft',
+                    'title' => 'Judul Draft Kontak',
+                ],
+            ])
+            ->assertRedirect('/admin/konten/contact.reach');
+
+        $this->actingAs($admin)
+            ->put('/admin/konten/contact.location', [
+                'fields' => [
+                    'status' => 'draft',
+                    'title' => 'Judul Draft Lokasi',
+                    'latitude' => '-6.1528',
+                    'longitude' => '106.7068',
+                ],
+            ])
+            ->assertRedirect('/admin/konten/contact.location');
+
+        $this->assertSame('draft', CmsSection::content('contact.page')['status']);
+        $this->assertSame('draft', CmsSection::content('contact.reach')['status']);
+        $this->assertSame('draft', CmsSection::content('contact.location')['status']);
+
+        $this->get('/kontak')
+            ->assertOk()
+            ->assertDontSee('id="contact-page-title"', false)
+            ->assertDontSee('Judul Draft Kontak')
+            ->assertDontSee('Judul Draft Lokasi');
+    }
+
+    public function test_contact_section_only_appears_on_contact_page(): void
+    {
+        $this->get('/')
+            ->assertOk()
+            ->assertDontSee('data-contact-form', false);
+
+        $this->get('/kontak')
+            ->assertOk()
+            ->assertSee('data-contact-form', false);
+    }
+
+    public function test_hero_slide_alt_syncs_to_homepage(): void
+    {
+        Storage::fake('public');
+        $admin = User::factory()->admin()->create();
+
+        $this->actingAs($admin)
+            ->post('/admin/konten/home.hero/slide', [
+                'fields' => [
+                    'status' => 'published',
+                    'headline' => 'Hero Slide Alt Uji',
+                    'text_alignment' => 'left',
+                    'alt' => 'SYNC-SLIDE-ALT',
+                    'position' => 'center',
+                ],
+                'images' => ['image' => UploadedFile::fake()->image('slide.jpg')],
+            ])
+            ->assertSessionHasNoErrors();
+
+        $this->get('/')
+            ->assertOk()
+            ->assertSee('alt="SYNC-SLIDE-ALT"', false);
+    }
+
+    public function test_contact_reach_and_info_share_contact_details(): void
+    {
+        $admin = User::factory()->admin()->create();
+
+        $this->actingAs($admin)
+            ->put('/admin/konten/contact.info', [
+                'fields' => [
+                    'status' => 'published',
+                    'address' => 'INFO ADDRESS',
+                    'phone_label' => 'INFO PHONE 021-555-0100',
+                    'email_label' => 'info@example.com',
+                    'whatsapp_label' => 'INFO WA',
+                    'whatsapp_url' => 'https://wa.me/628111',
+                    'maps_url' => 'https://maps.google.com/?q=test',
+                    'map_image_alt' => 'INFO MAP ALT',
+                ],
+            ])
+            ->assertSessionHasNoErrors();
+
+        $this->actingAs($admin)
+            ->get('/admin/konten/contact.info')
+            ->assertOk()
+            ->assertDontSee('fields[phone_url]', false)
+            ->assertDontSee('fields[email_url]', false)
+            ->assertDontSee('fields[map_image]', false);
+
+        $this->get('/kontak')
+            ->assertOk()
+            ->assertSee('INFO WA')
+            ->assertSee('href="https://wa.me/628111"', false)
+            ->assertSee('href="https://maps.google.com/?q=test"', false)
+            ->assertSee('href="mailto:info@example.com"', false)
+            ->assertSee('href="tel:0215550100"', false);
+
+        $this->actingAs($admin)
+            ->get('/admin/konten/contact.reach')
+            ->assertOk()
+            ->assertSee('INFO ADDRESS')
+            ->assertDontSee('fields[phone_url]', false)
+            ->assertDontSee('fields[email_url]', false);
+
+        $this->actingAs($admin)
+            ->put('/admin/konten/contact.reach', [
+                'fields' => [
+                    'status' => 'published',
+                    'eyebrow' => 'Hubungi',
+                    'title' => 'Hubungi Kami Uji',
+                    'description' => 'Deskripsi hubungi',
+                    'info_eyebrow' => 'Informasi',
+                    'info_title' => 'Judul info',
+                    'info_description' => 'Deskripsi info',
+                    'address_title' => 'Kantor',
+                    'address' => 'REACH ADDRESS',
+                    'email_title' => 'Email',
+                    'email_label' => 'reach@example.com',
+                    'phone_title' => 'Telepon',
+                    'phone_label' => 'REACH PHONE 021-555-0100',
+                    'whatsapp_title' => 'WhatsApp',
+                    'whatsapp_label' => 'REACH WA',
+                    'whatsapp_url' => 'https://wa.me/628222',
+                    'form_eyebrow' => 'Form',
+                    'form_title' => 'Judul form',
+                    'form_description' => 'Deskripsi form',
+                    'form_submit_label' => 'Kirim',
+                ],
+            ])
+            ->assertSessionHasNoErrors();
+
+        $storedReach = CmsSection::query()->where('key', 'contact.reach')->first();
+
+        $this->assertNotNull($storedReach);
+        $this->assertArrayNotHasKey('address', $storedReach->data);
+        $this->assertArrayNotHasKey('phone_label', $storedReach->data);
+        $this->assertSame('REACH ADDRESS', CmsSection::contentFor('contact.info', 'id')['address']);
+
+        $this->get('/kontak')
+            ->assertOk()
+            ->assertSee('REACH ADDRESS')
+            ->assertSee('REACH PHONE')
+            ->assertSee('reach@example.com')
+            ->assertSee('REACH WA')
+            ->assertSee('href="mailto:reach@example.com"', false)
+            ->assertSee('href="tel:0215550100"', false);
+
+        $this->actingAs($admin)
+            ->put('/admin/konten/contact.info', [
+                'fields' => [
+                    'status' => 'published',
+                    'address' => 'INFO BARU',
+                    'phone_label' => 'INFO PHONE BARU 021-777-0100',
+                    'email_label' => 'baru@example.com',
+                    'whatsapp_label' => 'INFO WA BARU',
+                    'whatsapp_url' => 'https://wa.me/628333',
+                    'maps_url' => 'https://maps.google.com/?q=baru',
+                    'map_image_alt' => 'INFO MAP ALT BARU',
+                ],
+            ])
+            ->assertSessionHasNoErrors();
+
+        $this->get('/kontak')
+            ->assertOk()
+            ->assertSee('INFO BARU')
+            ->assertSee('INFO PHONE BARU')
+            ->assertSee('baru@example.com')
+            ->assertSee('INFO WA BARU')
+            ->assertSee('href="mailto:baru@example.com"', false)
+            ->assertSee('href="tel:0217770100"', false)
+            ->assertSee('href="https://wa.me/628333"', false)
+            ->assertSee('href="https://maps.google.com/?q=baru"', false);
+
+        $this->actingAs($admin)
+            ->get('/admin/konten/contact.reach')
+            ->assertOk()
+            ->assertSee('INFO BARU');
+    }
+
+    public function test_draft_contact_info_hides_contact_details_from_landing(): void
+    {
+        $admin = User::factory()->admin()->create();
+
+        $this->actingAs($admin)
+            ->put('/admin/konten/contact.info', [
+                'fields' => [
+                    'status' => 'draft',
+                    'address' => 'DRAFT INFO ADDRESS',
+                    'phone_label' => 'DRAFT PHONE',
+                    'email_label' => 'draft@example.com',
+                    'whatsapp_label' => 'DRAFT WA',
+                    'whatsapp_url' => 'https://wa.me/628999',
+                    'maps_url' => 'https://maps.google.com/?q=draft',
+                    'map_image_alt' => 'DRAFT MAP ALT',
+                ],
+            ])
+            ->assertSessionHasNoErrors();
+
+        $this->get('/')
+            ->assertOk()
+            ->assertDontSee('DRAFT INFO ADDRESS')
+            ->assertDontSee('DRAFT PHONE')
+            ->assertDontSee('DRAFT WA')
+            ->assertDontSee('https://maps.google.com/?q=draft', false);
+
+        $this->get('/kontak')
+            ->assertOk()
+            ->assertDontSee('DRAFT INFO ADDRESS')
+            ->assertDontSee('DRAFT PHONE')
+            ->assertDontSee('DRAFT WA')
+            ->assertDontSee('https://maps.google.com/?q=draft', false);
+    }
+
+    public function test_stats_and_distribution_editors_have_single_locale_switcher(): void
+    {
+        $admin = User::factory()->admin()->create();
+
+        foreach (['home.stats', 'home.distribution'] as $section) {
+            $html = $this->actingAs($admin)
+                ->get("/admin/konten/{$section}")
+                ->assertOk()
+                ->getContent();
+
+            $this->assertSame(1, substr_count($html, 'role="tablist"'));
+        }
+    }
+
+    public function test_table_menus_hide_locale_switcher(): void
+    {
+        $admin = User::factory()->admin()->create();
+
+        foreach ([
+            '/admin/konten/products',
+            '/admin/konten/product-categories',
+            '/admin/konten/product-services',
+            '/admin/konten/product-comparison',
+            '/admin/konten/publications',
+            '/admin/konten/products.bundles/detail',
+            '/admin/konten/visi-misi',
+            '/admin/konten/home.categories',
+            '/admin/konten/home.news',
+            '/admin/konten/products.bundles',
+            '/admin/konten/about.missions',
+            '/admin/konten/home.hero',
+        ] as $url) {
+            $html = $this->actingAs($admin)->get($url)->assertOk()->getContent();
+
+            $this->assertStringNotContainsString('aria-label="Bahasa konten"', $html, $url);
+        }
+    }
+
+    public function test_produk_menu_now_has_seven_items(): void
+    {
+        $produk = collect(config('admin.nav'))
+            ->flatMap(fn (array $group): array => $group['items'])
+            ->firstWhere('label', 'Produk');
+
+        $this->assertNotNull($produk);
+        $this->assertSame([
+            'Produk Kami',
+            'Portofolio Produk',
+            'Bundling Paket',
+            'Kategori Produk',
+            'Daftar Produk',
+            'Layanan Kami',
+            'Komparasi Produk',
+        ], array_column($produk['children'], 'label'));
+    }
+
+    public function test_ruang_publikasi_menu_is_active_on_publication_list(): void
+    {
+        $admin = User::factory()->admin()->create();
+
+        $html = $this->actingAs($admin)
+            ->get('/admin/konten/publications')
+            ->assertOk()
+            ->getContent();
+
+        $this->assertMatchesRegularExpression(
+            '/href="[^"]*\/admin\/konten\/publications"\s+aria-current="page"/',
+            $html,
+        );
+    }
+
+    public function test_bundling_edit_has_card_and_detail_tabs(): void
+    {
+        $admin = User::factory()->admin()->create();
+
+        $this->actingAs($admin)
+            ->get('/admin/konten/products.bundles/1/edit')
+            ->assertOk()
+            ->assertSee('Kartu Bundling')
+            ->assertSee('Detail Halaman')
+            ->assertSee('data-content-locale-tabs-slot', false)
+            ->assertSee('Bagian Atas Detail')
+            ->assertSee('Pratinjau Bundling')
+            ->assertSee('Status Publikasi');
+    }
+
     public function test_guest_cannot_view_the_content_editor(): void
     {
         $this->get('/admin/konten/home.hero')

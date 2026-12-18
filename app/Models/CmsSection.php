@@ -378,6 +378,221 @@ class CmsSection extends Model
     }
 
     /**
+     * Get per-product detail overrides managed from Detail Portofolio Produk.
+     *
+     * @param  array<string, mixed>  $data
+     * @return array<string, array<string, mixed>>
+     */
+    public static function productDetailOverrides(array $data): array
+    {
+        $overrides = [];
+
+        foreach (($data['products'] ?? []) as $item) {
+            if (! is_array($item)) {
+                continue;
+            }
+
+            $slug = trim((string) ($item['slug'] ?? ''));
+
+            if ($slug === '') {
+                continue;
+            }
+
+            $overrides[$slug] = [
+                'slug' => $slug,
+                'type' => (string) ($item['type'] ?? ''),
+                'specs' => is_array($item['specs'] ?? null) ? array_values(array_map('strval', $item['specs'])) : [],
+                'about' => is_array($item['about'] ?? null) ? array_values(array_map('strval', $item['about'])) : [],
+                'related_products' => (string) ($item['related_products'] ?? ''),
+                'status' => in_array($item['status'] ?? 'published', ['published', 'draft'], true) ? (string) $item['status'] : 'published',
+            ];
+        }
+
+        return $overrides;
+    }
+
+    /**
+     * Build all portfolio product detail records from config, catalog, and CMS overrides.
+     *
+     * @param  array<string, mixed>  $detailData
+     * @param  array<string, mixed>  $catalogData
+     * @param  array<string, mixed>  $categoriesData
+     * @return array<string, array<string, mixed>>
+     */
+    public static function productDetailRecords(array $detailData, array $catalogData, array $categoriesData): array
+    {
+        $records = [];
+        $configuredProducts = config('products.details', []);
+        $catalogProducts = static::catalogProducts($catalogData);
+        $categoryNames = collect(static::productCategories($categoriesData))->pluck('name', 'slug')->all();
+        $claimedConfigSlugs = [];
+
+        foreach ($catalogProducts as $catalogProduct) {
+            $slug = trim((string) ($catalogProduct['slug'] ?? ''));
+
+            if ($slug === '') {
+                continue;
+            }
+
+            $configKey = trim((string) ($catalogProduct['config_slug'] ?? $slug));
+
+            if ($configKey !== '' && array_key_exists($configKey, $configuredProducts)) {
+                $claimedConfigSlugs[$configKey] = true;
+            }
+        }
+
+        $makeConfigRecord = static function (string $slug, array $product): array {
+            return [
+                'slug' => $slug,
+                'name' => (string) ($product['name'] ?? $slug),
+                'brand' => (string) ($product['brand'] ?? 'MKCELLS'),
+                'category' => (string) ($product['category'] ?? ''),
+                'category_slug' => '',
+                'type' => (string) ($product['type'] ?? ''),
+                'image' => (string) ($product['image'] ?? ''),
+                'description' => (string) ($product['description'] ?? ''),
+                'specs' => is_array($product['specs'] ?? null) ? array_values($product['specs']) : [],
+                'about' => is_array($product['about'] ?? null) ? array_values($product['about']) : [],
+                'related_products' => '',
+                'status' => 'published',
+                'source' => 'config',
+            ];
+        };
+
+        foreach ($configuredProducts as $slug => $product) {
+            if (! is_array($product)) {
+                continue;
+            }
+
+            $slug = (string) $slug;
+
+            if (isset($claimedConfigSlugs[$slug])) {
+                continue;
+            }
+
+            $records[$slug] = $makeConfigRecord($slug, $product);
+        }
+
+        foreach ($catalogProducts as $catalogProduct) {
+            $slug = trim((string) ($catalogProduct['slug'] ?? ''));
+
+            if ($slug === '') {
+                continue;
+            }
+
+            $configKey = trim((string) ($catalogProduct['config_slug'] ?? $slug));
+            $configured = $configKey !== '' && array_key_exists($configKey, $configuredProducts) && is_array($configuredProducts[$configKey])
+                ? $configuredProducts[$configKey]
+                : null;
+            $existing = $configured !== null ? $makeConfigRecord($configKey, $configured) : [];
+            $categorySlug = (string) ($catalogProduct['category'] ?? '');
+            $categoryName = $categoryNames[$categorySlug] ?? ($existing['category'] ?? $categorySlug);
+
+            $records[$slug] = array_replace([
+                'slug' => $slug,
+                'name' => '',
+                'brand' => 'MKCELLS',
+                'category' => '',
+                'category_slug' => '',
+                'type' => '',
+                'image' => '',
+                'description' => '',
+                'specs' => [],
+                'about' => [],
+                'related_products' => '',
+                'status' => 'published',
+                'source' => 'catalog',
+            ], $existing, [
+                'slug' => $slug,
+                'name' => (string) ($catalogProduct['name'] ?: ($existing['name'] ?? $slug)),
+                'brand' => (string) ($catalogProduct['brand'] ?: ($existing['brand'] ?? 'MKCELLS')),
+                'category' => $categoryName,
+                'category_slug' => $categorySlug,
+                'image' => (string) ($catalogProduct['image'] ?: ($existing['image'] ?? '')),
+                'description' => (string) ($catalogProduct['description'] ?: ($existing['description'] ?? '')),
+                'status' => (string) ($catalogProduct['status'] ?? 'draft'),
+                'source' => $configured !== null ? 'both' : 'catalog',
+            ]);
+        }
+
+        foreach (static::productDetailOverrides($detailData) as $slug => $override) {
+            if (! isset($records[$slug])) {
+                continue;
+            }
+
+            $records[$slug] = array_replace($records[$slug], [
+                'type' => $override['type'],
+                'specs' => $override['specs'],
+                'about' => $override['about'],
+                'related_products' => $override['related_products'],
+                'status' => ($override['status'] ?? 'published') === 'draft'
+                    ? 'draft'
+                    : ($records[$slug]['status'] ?? 'published'),
+            ]);
+        }
+
+        return $records;
+    }
+
+    /**
+     * Resolve related products for one product detail page.
+     *
+     * @param  array<string, array<string, mixed>>  $records
+     * @return array<string, array<string, mixed>>
+     */
+    public static function productDetailRelated(array $records, string $slug): array
+    {
+        $current = $records[$slug] ?? null;
+
+        if ($current === null) {
+            return [];
+        }
+
+        $related = [];
+        $rawRelated = trim((string) ($current['related_products'] ?? ''));
+
+        if ($rawRelated !== '') {
+            foreach (preg_split('/[,\r\n]+/', $rawRelated) ?: [] as $part) {
+                $relatedSlug = trim($part);
+
+                if ($relatedSlug === '' || $relatedSlug === $slug || ! isset($records[$relatedSlug])) {
+                    continue;
+                }
+
+                if (($records[$relatedSlug]['status'] ?? 'published') !== 'published') {
+                    continue;
+                }
+
+                $related[$relatedSlug] = $records[$relatedSlug];
+
+                if (count($related) >= 3) {
+                    break;
+                }
+            }
+        }
+
+        if ($related === []) {
+            foreach ($records as $relatedSlug => $record) {
+                if ($relatedSlug === $slug || ($record['status'] ?? 'published') !== 'published') {
+                    continue;
+                }
+
+                if (mb_strtolower((string) $record['category']) !== mb_strtolower((string) $current['category'])) {
+                    continue;
+                }
+
+                $related[$relatedSlug] = $record;
+
+                if (count($related) >= 3) {
+                    break;
+                }
+            }
+        }
+
+        return $related;
+    }
+
+    /**
      * Get product comparison items with normalized IDs and statuses.
      *
      * @param  array<string, mixed>  $data
@@ -466,7 +681,7 @@ class CmsSection extends Model
                 'name' => $item['name'] ?? '',
                 'description' => $item['description'] ?? '',
                 'image' => $item['image'] ?? '',
-                'url' => $item['url'] ?? '/#kontak',
+                'url' => $item['url'] ?? '/kontak',
                 'status' => $item['status'] ?? 'published',
             ])
             ->all();

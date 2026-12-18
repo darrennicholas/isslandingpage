@@ -25,6 +25,15 @@ class AdminContentController extends Controller
     ];
 
     /**
+     * Contact details shared from the Hubungi Kami editor into Informasi Kontak.
+     *
+     * @var list<string>
+     */
+    private const CONTACT_DETAIL_FIELDS = [
+        'address', 'phone_label', 'email_label', 'whatsapp_label', 'whatsapp_url',
+    ];
+
+    /**
      * Products available in the fixed three-column comparison.
      *
      * @var list<string>
@@ -40,7 +49,7 @@ class AdminContentController extends Controller
         if ($section === 'contact.reach') {
             $contactInfo = $this->content('contact.info');
 
-            foreach (['address', 'phone_label', 'phone_url', 'email_label', 'email_url', 'whatsapp_label', 'whatsapp_url'] as $field) {
+            foreach (self::CONTACT_DETAIL_FIELDS as $field) {
                 $data[$field] = $contactInfo[$field] ?? $data[$field] ?? '';
             }
         }
@@ -505,6 +514,7 @@ class AdminContentController extends Controller
             'vision' => $vision,
             'missionSection' => $missionSection,
             'missionConfig' => $missionConfig,
+            'mission' => $missionData,
             'missionItems' => $missionItems,
             'missionRecord' => $missionRecord,
         ]);
@@ -1042,7 +1052,10 @@ class AdminContentController extends Controller
      */
     private function comparisonProducts(): array
     {
-        $catalog = collect(CmsSection::catalogProducts($this->content('products.catalog')))
+        $catalogData = $this->content('products.catalog');
+        $catalogItems = CmsSection::catalogProducts($catalogData);
+        $claimedConfigSlugs = collect($catalogItems)->pluck('config_slug')->filter()->map(fn ($value): string => (string) $value)->all();
+        $catalog = collect($catalogItems)
             ->mapWithKeys(fn (array $product): array => [
                 $product['slug'] => [
                     'name' => $product['name'],
@@ -1052,6 +1065,7 @@ class AdminContentController extends Controller
             ]);
 
         $configured = collect(config('products.details', []))
+            ->reject(fn (array $product, string $slug): bool => in_array((string) $slug, $claimedConfigSlugs, true))
             ->map(fn (array $product): array => [
                 'name' => $product['name'] ?? '',
                 'category' => $product['category'] ?? '',
@@ -1174,17 +1188,53 @@ class AdminContentController extends Controller
 
         $this->validatePublication($request, $items, $item);
 
+        $oldSlug = (string) ($items[$index]['slug'] ?? '');
+        $oldConfigSlug = $items[$index]['config_slug'] ?? null;
         $oldImage = $items[$index]['image'] ?? null;
         $itemData = $this->publicationData($request);
         $itemData['image'] = $this->bundleImage($request, $oldImage, 'item_image') ?? '';
+
+        if ($oldSlug !== '' && $oldSlug !== $itemData['slug'] && array_key_exists($oldSlug, config('news.details', []))) {
+            $oldConfigSlug = $oldSlug;
+        }
+
+        if (is_string($oldConfigSlug) && $oldConfigSlug !== '') {
+            $itemData['config_slug'] = $oldConfigSlug;
+        }
+
         $items[$index] = ['id' => $item] + $itemData;
         $data['items'] = $items;
+
+        if ($oldSlug !== '' && $oldSlug !== $itemData['slug']) {
+            $this->migratePublicationSlug($oldSlug, $itemData['slug']);
+        }
 
         $this->saveSection($section, $data);
 
         return redirect()
             ->route('admin.content.publication.index')
             ->with('status', __('Publikasi berhasil diperbarui.'));
+    }
+
+    /**
+     * Update highlight references when a publication slug changes.
+     */
+    private function migratePublicationSlug(string $oldSlug, string $newSlug): void
+    {
+        $highlightsSection = 'news.highlights';
+        $highlightsData = $this->content($highlightsSection);
+        $changed = false;
+
+        foreach (['highlight_1_slug', 'highlight_2_slug'] as $key) {
+            if (($highlightsData[$key] ?? null) === $oldSlug) {
+                $highlightsData[$key] = $newSlug;
+                $changed = true;
+            }
+        }
+
+        if ($changed) {
+            $this->saveSection($highlightsSection, $highlightsData);
+        }
     }
 
     /**
@@ -1319,7 +1369,7 @@ class AdminContentController extends Controller
             'name' => '',
             'description' => '',
             'image' => '',
-            'url' => '/#kontak',
+            'url' => '/kontak',
             'status' => 'draft',
         ];
 
@@ -1492,7 +1542,7 @@ class AdminContentController extends Controller
             'eyebrow' => (string) $request->input('item.eyebrow', 'INTERSKALA'),
             'name' => (string) $request->input('item.name'),
             'description' => (string) $request->input('item.description', ''),
-            'url' => (string) $request->input('item.url', '/#kontak'),
+            'url' => (string) $request->input('item.url', '/kontak'),
             'status' => (string) $request->input('item.status'),
         ];
     }
@@ -1502,7 +1552,39 @@ class AdminContentController extends Controller
         $section = 'products.catalog';
         $config = $this->sectionConfig($section);
         $data = $this->content($section);
-        $items = CmsSection::catalogProducts($data);
+        $catalogProducts = CmsSection::catalogProducts($data);
+        $detailData = $this->content('products.detail');
+        $records = CmsSection::productDetailRecords($detailData, $data, $this->content('products.categories'));
+
+        $items = collect($catalogProducts)->map(function (array $product) use ($records): array {
+            $record = $records[$product['slug']] ?? [];
+
+            return [
+                ...$product,
+                'category_name' => $record['category'] ?? $product['category'],
+                'status' => $record['status'] ?? $product['status'],
+                'source' => $record['source'] ?? 'catalog',
+            ];
+        })->values()->all();
+
+        foreach ($records as $slug => $record) {
+            if (($record['source'] ?? '') !== 'config') {
+                continue;
+            }
+
+            $items[] = [
+                'id' => null,
+                'slug' => $slug,
+                'name' => $record['name'],
+                'category' => $record['category'],
+                'category_name' => $record['category'],
+                'brand' => $record['brand'],
+                'description' => $record['description'],
+                'image' => $record['image'],
+                'status' => $record['status'] ?? 'published',
+                'source' => 'config',
+            ];
+        }
 
         return view('admin.content.products', compact('section', 'config', 'data', 'items'));
     }
@@ -1511,11 +1593,17 @@ class AdminContentController extends Controller
     {
         $this->sectionConfig('products.catalog');
         $categories = collect(CmsSection::productCategories($this->content('products.categories')));
+        $detailData = $this->content('products.detail');
+        $records = CmsSection::productDetailRecords($detailData, $this->content('products.catalog'), $this->content('products.categories'));
 
         return view('admin.content.product-edit', [
             'item' => ['id' => 0, 'name' => '', 'slug' => '', 'category' => '', 'brand' => 'MKCELLS', 'description' => '', 'image' => '', 'status' => 'draft'],
             'categories' => $categories,
             'isCreating' => true,
+            'detail' => ['slug' => '', 'type' => '', 'specs' => [], 'about' => [], 'related_products' => '', 'status' => 'draft'],
+            'detailData' => $detailData,
+            'relatedOptions' => $this->productRelatedOptions($records, ''),
+            'productId' => null,
         ]);
     }
 
@@ -1524,6 +1612,7 @@ class AdminContentController extends Controller
         $section = 'products.catalog';
         $this->sectionConfig($section);
         $this->validateProduct($request);
+        $this->validateProductDetailInput($request);
         $data = $this->content($section);
         $items = CmsSection::catalogProducts($data);
         $id = max(array_column($items, 'id') ?: [0]) + 1;
@@ -1532,6 +1621,7 @@ class AdminContentController extends Controller
         $items[] = ['id' => $id] + $item;
         $data['items'] = $items;
         $this->saveSection($section, $data);
+        $this->saveProductDetailFromRequest($request, $item['slug'], $item['status']);
 
         return redirect()->route('admin.content.product.index')->with('status', __('Produk berhasil ditambahkan.'));
     }
@@ -1543,8 +1633,22 @@ class AdminContentController extends Controller
         $product = collect(CmsSection::catalogProducts($data))->firstWhere('id', $item);
         abort_if($product === null, 404);
         $categories = collect(CmsSection::productCategories($this->content('products.categories')));
+        $detailData = $this->content('products.detail');
+        $records = CmsSection::productDetailRecords($detailData, $data, $this->content('products.categories'));
+        $detail = $records[$product['slug']] ?? [
+            'slug' => $product['slug'], 'type' => '', 'specs' => [], 'about' => [], 'related_products' => '', 'status' => $product['status'],
+        ];
+        $product['status'] = $detail['status'] ?? $product['status'];
 
-        return view('admin.content.product-edit', ['item' => $product, 'categories' => $categories, 'isCreating' => false]);
+        return view('admin.content.product-edit', [
+            'item' => $product,
+            'categories' => $categories,
+            'isCreating' => false,
+            'detail' => $detail,
+            'detailData' => $detailData,
+            'relatedOptions' => $this->productRelatedOptions($records, $product['slug']),
+            'productId' => $item,
+        ]);
     }
 
     public function productDetail(int $item): View
@@ -1562,17 +1666,198 @@ class AdminContentController extends Controller
         $section = 'products.catalog';
         $this->sectionConfig($section);
         $this->validateProduct($request);
+        $this->validateProductDetailInput($request);
         $data = $this->content($section);
         $items = CmsSection::catalogProducts($data);
         $index = collect($items)->search(fn (array $row): bool => $row['id'] === $item);
         abort_if($index === false, 404);
         $product = $this->productData($request);
         $product['image'] = $this->bundleImage($request, $items[$index]['image'] ?? null, 'item_image') ?? '';
-        $items[$index] = ['id' => $item] + $product;
+        $oldSlug = (string) ($items[$index]['slug'] ?? '');
+        $oldConfigSlug = $items[$index]['config_slug'] ?? null;
+        $configuredSlugs = array_keys(config('products.details', []));
+
+        if ($oldSlug !== '' && $oldSlug !== $product['slug'] && in_array($oldSlug, $configuredSlugs, true)) {
+            $oldConfigSlug = $oldSlug;
+        }
+
+        if (is_string($oldConfigSlug) && $oldConfigSlug !== '') {
+            $product['config_slug'] = $oldConfigSlug;
+        }
+
+        $items[$index] = ['id' => $item] + $product + $items[$index];
+        $items[$index]['slug'] = $product['slug'];
+
+        if (isset($product['config_slug'])) {
+            $items[$index]['config_slug'] = $product['config_slug'];
+        }
+
         $data['items'] = $items;
+
+        if ($oldSlug !== '' && $oldSlug !== $product['slug']) {
+            $this->migrateProductSlug($oldSlug, $product['slug']);
+        }
+
         $this->saveSection($section, $data);
+        $this->saveProductDetailFromRequest($request, $product['slug'], $product['status']);
 
         return redirect()->route('admin.content.product.index')->with('status', __('Produk berhasil diperbarui.'));
+    }
+
+    /**
+     * Migrate related CMS references when a product slug changes.
+     */
+    private function migrateProductSlug(string $oldSlug, string $newSlug): void
+    {
+        $detailSection = 'products.detail';
+        $detailData = $this->content($detailSection);
+        $products = is_array($detailData['products'] ?? null) ? array_values($detailData['products']) : [];
+        $detailChanged = false;
+
+        foreach ($products as &$override) {
+            if (! is_array($override)) {
+                continue;
+            }
+
+            if (($override['slug'] ?? null) === $oldSlug) {
+                $override['slug'] = $newSlug;
+                $detailChanged = true;
+            }
+
+            if (is_string($override['related_products'] ?? null)) {
+                $updated = $this->replaceSlugReference($override['related_products'], $oldSlug, $newSlug);
+
+                if ($updated !== $override['related_products']) {
+                    $override['related_products'] = $updated;
+                    $detailChanged = true;
+                }
+            }
+        }
+        unset($override);
+
+        if ($detailChanged) {
+            $detailData['products'] = array_values($products);
+            $this->saveSection($detailSection, $detailData);
+        }
+
+        $comparisonSection = 'products.comparison';
+        $comparisonData = $this->content($comparisonSection);
+        $comparisonItems = CmsSection::comparisonItems($comparisonData);
+        $comparisonChanged = false;
+
+        foreach ($comparisonItems as &$comparisonItem) {
+            if (($comparisonItem['slug'] ?? null) === $oldSlug) {
+                $comparisonItem['slug'] = $newSlug;
+                $comparisonChanged = true;
+            }
+        }
+        unset($comparisonItem);
+
+        if ($comparisonChanged) {
+            $comparisonData['items'] = $comparisonItems;
+            $this->saveSection($comparisonSection, $comparisonData);
+        }
+    }
+
+    /**
+     * Replace a slug inside a comma-separated reference list.
+     */
+    private function replaceSlugReference(string $value, string $oldSlug, string $newSlug): string
+    {
+        $parts = preg_split('/\s*,\s*/', trim($value)) ?: [];
+
+        return implode(', ', array_values(array_filter(array_map(
+            fn (string $part): string => trim($part) === $oldSlug ? $newSlug : trim($part),
+            $parts,
+        ), fn (string $part): bool => $part !== '')));
+    }
+
+    /**
+     * Build related product options for the detail picker.
+     *
+     * @param  array<string, array<string, mixed>>  $records
+     * @return list<array<string, string>>
+     */
+    private function productRelatedOptions(array $records, string $currentSlug): array
+    {
+        return collect($records)
+            ->reject(fn (array $product, string $slug): bool => $slug === $currentSlug)
+            ->map(fn (array $product, string $slug): array => [
+                'slug' => $slug,
+                'name' => $product['name'],
+                'category' => $product['category'],
+                'image' => $product['image'] ? asset($product['image']) : '',
+                'status' => $product['status'] ?? 'published',
+            ])
+            ->values()
+            ->all();
+    }
+
+    /**
+     * Validate detail inputs shared by catalog and config-only product editors.
+     */
+    private function validateProductDetailInput(Request $request): void
+    {
+        $request->validate([
+            'item.type' => ['nullable', 'string', 'max:120'],
+            'item.specs' => ['nullable', 'string', 'max:5000'],
+            'item.about' => ['nullable', 'string', 'max:10000'],
+            'item.related_products' => ['nullable', 'string', 'max:255'],
+            'fields.detail_related_eyebrow' => ['nullable', 'string', 'max:80'],
+            'fields.detail_related_title_prefix' => ['nullable', 'string', 'max:120'],
+            'fields.detail_related_link_label' => ['nullable', 'string', 'max:80'],
+        ]);
+    }
+
+    /**
+     * Save per-product detail override and related-section labels from one request.
+     */
+    private function saveProductDetailFromRequest(Request $request, string $slug, string $status): void
+    {
+        $section = 'products.detail';
+        $config = $this->sectionConfig($section);
+        $hasDetailInput = $request->hasAny(['item.type', 'item.specs', 'item.about', 'item.related_products']);
+        $hasGlobalInput = $request->hasAny(['fields.detail_related_eyebrow', 'fields.detail_related_title_prefix', 'fields.detail_related_link_label']);
+
+        if (! $hasDetailInput && ! $hasGlobalInput) {
+            return;
+        }
+
+        $data = $this->content($section);
+        $this->applySectionFields($request, $config, $data);
+
+        if ($hasDetailInput) {
+            $products = is_array($data['products'] ?? null) ? array_values($data['products']) : [];
+            $specs = collect(preg_split('/\r\n|\r|\n/', (string) $request->input('item.specs', '')))
+                ->map(fn (string $line): string => trim($line))
+                ->filter()
+                ->values()
+                ->all();
+            $about = collect(preg_split('/\r\n\r\n|\n\n|\r\r/', trim((string) $request->input('item.about', ''))))
+                ->map(fn (string $paragraph): string => trim($paragraph))
+                ->filter()
+                ->values()
+                ->all();
+            $override = [
+                'slug' => $slug,
+                'type' => (string) $request->input('item.type', ''),
+                'specs' => $specs,
+                'about' => $about,
+                'related_products' => (string) $request->input('item.related_products', ''),
+                'status' => in_array($status, ['published', 'draft'], true) ? $status : 'published',
+            ];
+            $index = collect($products)->search(fn ($row): bool => is_array($row) && ($row['slug'] ?? null) === $slug);
+
+            if ($index === false) {
+                $products[] = $override;
+            } else {
+                $products[$index] = $override;
+            }
+
+            $data['products'] = array_values($products);
+        }
+
+        $this->saveSection($section, $data);
     }
 
     public function deleteProduct(int $item): RedirectResponse
@@ -1592,8 +1877,81 @@ class AdminContentController extends Controller
         return redirect()->route('admin.content.product.index')->with('status', __('Produk berhasil dihapus.'));
     }
 
+    /**
+     * Redirect the old Detail Portofolio Produk list to Daftar Produk.
+     */
+    public function productDetailIndex(): RedirectResponse
+    {
+        return redirect()->route('admin.content.product.index');
+    }
+
+    /**
+     * Show the editor for one portfolio product detail page.
+     */
+    public function editProductDetail(string $slug): View|RedirectResponse
+    {
+        $data = $this->content('products.catalog');
+        $catalogProduct = collect(CmsSection::catalogProducts($data))->firstWhere('slug', $slug);
+
+        if ($catalogProduct !== null) {
+            return redirect()->route('admin.content.product.edit', ['item' => $catalogProduct['id']]);
+        }
+
+        $section = 'products.detail';
+        $config = $this->sectionConfig($section);
+        $detailData = $this->content($section);
+        $items = CmsSection::productDetailRecords(
+            $detailData,
+            $data,
+            $this->content('products.categories'),
+        );
+        abort_unless(isset($items[$slug]), 404);
+
+        return view('admin.content.product-detail-edit', [
+            'section' => $section,
+            'config' => $config,
+            'data' => $detailData,
+            'item' => $items[$slug],
+            'items' => $items,
+        ]);
+    }
+
+    /**
+     * Update one product detail content (config-only/legacy endpoint).
+     */
+    public function updateProductDetail(Request $request, string $slug): RedirectResponse
+    {
+        $section = 'products.detail';
+        $config = $this->sectionConfig($section);
+        $data = $this->content($section);
+        $items = CmsSection::productDetailRecords(
+            $data,
+            $this->content('products.catalog'),
+            $this->content('products.categories'),
+        );
+        abort_unless(isset($items[$slug]), 404);
+
+        $this->validateProductDetailInput($request);
+
+        $rules = [
+            'item.status' => ['required', Rule::in(['published', 'draft'])],
+        ];
+
+        foreach ($config['fields'] as $field) {
+            $rules["fields.{$field['name']}"] = $field['rules'] ?? ['nullable', 'string'];
+        }
+
+        $request->validate($rules);
+        $this->saveProductDetailFromRequest($request, $slug, (string) $request->input('item.status'));
+
+        return redirect()
+            ->route('admin.content.product-detail.edit', ['slug' => $slug])
+            ->with('status', __('Detail portofolio produk berhasil diperbarui.'));
+    }
+
     private function validateProduct(Request $request): void
     {
+        $data = $this->content('products.catalog');
         $categorySlugs = collect(CmsSection::productCategories($this->content('products.categories')))->pluck('slug')->all();
         $request->validate([
             'item.name' => ['required', 'string', 'max:120'],
@@ -1604,12 +1962,11 @@ class AdminContentController extends Controller
             'item.status' => ['required', Rule::in(['published', 'draft'])],
             'item_image' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:4096'],
         ]);
-        $items = CmsSection::catalogProducts($this->content('products.catalog'));
+        $items = CmsSection::catalogProducts($data);
         $existingProduct = collect($items)->firstWhere('id', (int) $request->route('item'));
-        $slugIsUsedByStaticProduct = array_key_exists((string) $request->input('item.slug'), config('products.details', []))
-            && ($existingProduct['slug'] ?? null) !== $request->input('item.slug');
-        if ($slugIsUsedByStaticProduct
-            || collect($items)->contains(fn (array $row): bool => $row['slug'] === $request->input('item.slug') && $row['id'] !== (int) $request->route('item'))) {
+        $slug = (string) $request->input('item.slug');
+
+        if (collect($items)->contains(fn (array $row): bool => $row['slug'] === $slug && $row['id'] !== (int) $request->route('item'))) {
             throw ValidationException::withMessages(['item.slug' => __('Slug produk sudah digunakan.')]);
         }
         if ($request->isMethod('post') && ! $request->hasFile('item_image')) {
@@ -1737,14 +2094,45 @@ class AdminContentController extends Controller
 
         $this->validateProductCategory($request, $items, $card);
 
-        $items[$index] = ['id' => $card] + $this->productCategoryData($request);
+        $oldSlug = (string) ($items[$index]['slug'] ?? '');
+        $itemData = $this->productCategoryData($request);
+        $itemData['icon'] = $items[$index]['icon'] ?? 'grid';
+        $items[$index] = ['id' => $card] + $itemData;
         $data['items'] = $items;
+
+        if ($oldSlug !== '' && $oldSlug !== $itemData['slug']) {
+            $this->migrateCategorySlug($oldSlug, $itemData['slug']);
+        }
 
         $this->saveSection($section, $data);
 
         return redirect()
             ->route('admin.content.product-category.index')
             ->with('status', __('Kategori produk berhasil diperbarui.'));
+    }
+
+    /**
+     * Update catalog products when a category slug changes.
+     */
+    private function migrateCategorySlug(string $oldSlug, string $newSlug): void
+    {
+        $catalogSection = 'products.catalog';
+        $catalogData = $this->content($catalogSection);
+        $catalogItems = CmsSection::catalogProducts($catalogData);
+        $changed = false;
+
+        foreach ($catalogItems as &$product) {
+            if (($product['category'] ?? null) === $oldSlug) {
+                $product['category'] = $newSlug;
+                $changed = true;
+            }
+        }
+        unset($product);
+
+        if ($changed) {
+            $catalogData['items'] = $catalogItems;
+            $this->saveSection($catalogSection, $catalogData);
+        }
     }
 
     /**
@@ -1757,8 +2145,9 @@ class AdminContentController extends Controller
 
         $data = $this->content($section);
         $items = CmsSection::productCategories($data);
+        $current = collect($items)->firstWhere('id', $card);
+        abort_if($current === null, 404);
         $filtered = array_values(array_filter($items, fn (array $row): bool => $row['id'] !== $card));
-        abort_if(count($filtered) === count($items), 404);
 
         $data['items'] = $filtered;
         $this->saveSection($section, $data);
@@ -1877,6 +2266,7 @@ class AdminContentController extends Controller
         $config = $this->sectionConfig($section);
 
         $this->validateBundle($request, $config);
+        $this->validateBundleDetail($request);
 
         $data = $this->content($section);
         $this->applySectionFields($request, $config, $data);
@@ -2060,6 +2450,10 @@ class AdminContentController extends Controller
 
         $this->validateBundle($request, $config);
 
+        if ($this->hasBundleDetailInput($request)) {
+            $this->validateBundleDetail($request);
+        }
+
         $data = $this->content($section);
         $this->applySectionFields($request, $config, $data);
         $items = CmsSection::bundleItems($data);
@@ -2069,6 +2463,13 @@ class AdminContentController extends Controller
         $oldImage = $items[$index]['image'] ?? null;
         $itemData = $this->bundleItemData($request);
         $itemData['image'] = $this->bundleImage($request, $oldImage) ?? '';
+
+        if ($this->hasBundleDetailInput($request)) {
+            $itemData += $this->bundleDetailData($request);
+            $itemData['detail_image'] = $this->bundleImage($request, $items[$index]['detail_image'] ?? null, 'item_detail_image') ?? '';
+            $itemData['detail_logo'] = $this->bundleImage($request, $items[$index]['detail_logo'] ?? null, 'detail_logo') ?? '';
+        }
+
         $items[$index] = ['id' => $item] + $itemData + $items[$index];
         $data['items'] = $items;
 
@@ -2077,6 +2478,26 @@ class AdminContentController extends Controller
         return redirect()
             ->route('admin.content.edit', ['section' => $section])
             ->with('status', __('Bundling berhasil diperbarui.'));
+    }
+
+    /**
+     * Whether the request includes bundle detail-page fields.
+     */
+    private function hasBundleDetailInput(Request $request): bool
+    {
+        if ($request->hasFile('item_detail_image') || $request->hasFile('detail_logo')) {
+            return true;
+        }
+
+        return $request->hasAny([
+            'item.category', 'item.badge', 'item.brand', 'item.detail_title', 'item.detail_description',
+            'item.related_products', 'item.product_image_label', 'item.primary_button_label',
+            'item.primary_button_url', 'item.secondary_button_label', 'item.secondary_button_url',
+            'item.overview_title', 'item.overview_text', 'item.overview_note', 'item.compare_eyebrow',
+            'item.compare_title', 'item.compare_text', 'item.compare_button_label', 'item.compare_button_url',
+            'item.discover_eyebrow', 'item.discover_title', 'item.discover_link_label', 'item.discover_link_url',
+            'item.discover_product_1', 'item.discover_product_2', 'item.discover_product_3', 'item.features',
+        ]);
     }
 
     /**
@@ -2464,17 +2885,26 @@ class AdminContentController extends Controller
             $data[$name] = $request->input("fields.{$name}", '');
         }
 
-        $this->saveSection($section, $data);
-
         if ($section === 'contact.reach') {
             $contactInfo = $this->content('contact.info');
 
-            foreach (['address', 'phone_label', 'phone_url', 'email_label', 'email_url', 'whatsapp_label', 'whatsapp_url'] as $field) {
-                $contactInfo[$field] = $data[$field] ?? '';
+            foreach (self::CONTACT_DETAIL_FIELDS as $field) {
+                if ($request->exists("fields.{$field}")) {
+                    $contactInfo[$field] = (string) $request->input("fields.{$field}", '');
+                }
+
+                unset($data[$field]);
             }
 
+            unset($data['phone_url'], $data['email_url'], $data['form_note']);
             $this->saveSection('contact.info', $contactInfo);
         }
+
+        if ($section === 'contact.info') {
+            unset($data['phone_url'], $data['email_url'], $data['map_image']);
+        }
+
+        $this->saveSection($section, $data);
 
         if ($section === 'contact.location') {
             $contactSocial = $this->content('contact.social');
@@ -2483,7 +2913,7 @@ class AdminContentController extends Controller
             $this->saveSection('contact.social', $contactSocial);
         }
 
-        $redirect = $section === 'about.vision'
+        $redirect = in_array($section, ['about.vision', 'about.missions'], true)
             ? redirect()->route('admin.content.vision-missions')
             : redirect()->route('admin.content.edit', ['section' => $section]);
 

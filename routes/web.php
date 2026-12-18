@@ -43,6 +43,9 @@ Route::prefix('admin')->name('admin.')->group(function () {
         Route::get('konten/products', [AdminContentController::class, 'productIndex'])->name('content.product.index');
         Route::get('konten/products/create', [AdminContentController::class, 'createProduct'])->name('content.product.create');
         Route::post('konten/products', [AdminContentController::class, 'storeProduct'])->name('content.product.store');
+        Route::get('konten/product-details', [AdminContentController::class, 'productDetailIndex'])->name('content.product-detail.index');
+        Route::get('konten/product-details/{slug}/edit', [AdminContentController::class, 'editProductDetail'])->where('slug', '[A-Za-z0-9-]+')->name('content.product-detail.edit');
+        Route::put('konten/product-details/{slug}', [AdminContentController::class, 'updateProductDetail'])->where('slug', '[A-Za-z0-9-]+')->name('content.product-detail.update');
         Route::get('konten/products/{item}/detail', [AdminContentController::class, 'productDetail'])->whereNumber('item')->name('content.product.show');
         Route::get('konten/products/{item}/edit', [AdminContentController::class, 'editProduct'])->whereNumber('item')->name('content.product.edit');
         Route::put('konten/products/{item}', [AdminContentController::class, 'updateProduct'])->whereNumber('item')->name('content.product.update');
@@ -129,28 +132,32 @@ Route::get('/produk', function () {
 })->name('products');
 
 Route::get('/produk/{slug}', function (string $slug) {
-    $catalogProduct = collect(CmsSection::catalogProducts(CmsSection::content('products.catalog')))
-        ->first(fn (array $item): bool => $item['slug'] === $slug && $item['status'] === 'published');
-    $product = config("products.details.{$slug}");
+    $catalogData = CmsSection::content('products.catalog');
+    $catalogProduct = collect(CmsSection::catalogProducts($catalogData))->firstWhere('slug', $slug);
 
-    if ($product !== null) {
-        if ($catalogProduct !== null) {
-            $product = array_replace($product, [
-                'name' => $catalogProduct['name'],
-                'brand' => $catalogProduct['brand'],
-                'image' => $catalogProduct['image'],
-                'description' => $catalogProduct['description'],
-            ]);
-        }
-
-        return view('product-show', compact('product'));
+    if ($catalogProduct !== null && ($catalogProduct['status'] ?? 'draft') !== 'published') {
+        abort(404);
     }
 
-    abort_if($catalogProduct === null, 404);
+    $detailData = CmsSection::content('products.detail');
+    $records = CmsSection::productDetailRecords(
+        $detailData,
+        $catalogData,
+        CmsSection::content('products.categories'),
+    );
 
-    $product = $catalogProduct;
+    abort_unless(isset($records[$slug]), 404);
 
-    return view('cms-product-show', compact('product'));
+    $product = $records[$slug];
+
+    if (($product['status'] ?? 'published') !== 'published') {
+        abort(404);
+    }
+
+    $relatedProducts = collect(CmsSection::productDetailRelated($records, $slug));
+    $detailPage = $detailData;
+
+    return view('product-show', compact('product', 'relatedProducts', 'detailPage'));
 })->name('product.show');
 
 Route::get('/bundling/{item}', function (int $item) {
@@ -180,10 +187,16 @@ Route::get('/berita', function () {
 })->name('news');
 
 Route::get('/berita/{slug}', function (string $slug) {
-    $items = collect(CmsSection::publicationItems(CmsSection::content('news.publications')));
-    $publication = $items->first(fn (array $item): bool => ($item['slug'] ?? null) === $slug && ($item['status'] ?? 'published') === 'published');
+    $publicationData = CmsSection::content('news.publications');
+    $items = collect(CmsSection::publicationItems($publicationData));
+    $currentPublication = $items->first(fn (array $item): bool => ($item['slug'] ?? null) === $slug);
 
-    if ($publication === null) {
+    if ($currentPublication !== null) {
+        abort_if(($currentPublication['status'] ?? 'published') !== 'published', 404);
+        $publication = $currentPublication;
+    } else {
+        $claimedConfigSlugs = $items->pluck('config_slug')->filter()->map(fn ($value): string => (string) $value)->all();
+        abort_if(in_array($slug, $claimedConfigSlugs, true), 404);
         $publication = config("news.details.{$slug}");
     }
 

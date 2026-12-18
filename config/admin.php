@@ -28,17 +28,16 @@ return [
                 ['label' => 'Produk', 'icon' => 'package', 'children' => [
                     ['label' => 'Produk Kami', 'route' => 'admin.content.edit', 'params' => ['section' => 'products.hero'], 'section' => 'products.hero', 'icon' => 'heart-pulse'],
                     ['label' => 'Portofolio Produk', 'route' => 'admin.content.edit', 'params' => ['section' => 'products.portfolio'], 'section' => 'products.portfolio', 'icon' => 'layers'],
-                    ['label' => 'Bundling Paket', 'route' => 'admin.content.edit', 'params' => ['section' => 'products.bundles'], 'section' => 'products.bundles', 'icon' => 'plus'],
-                    ['label' => 'Detail Bundling Paket', 'route' => 'admin.content.bundle.detail.index', 'section' => 'products.bundles.detail', 'icon' => 'eye'],
+                    ['label' => 'Bundling Paket', 'route' => 'admin.content.edit', 'params' => ['section' => 'products.bundles'], 'section' => 'products.bundles', 'icon' => 'plus', 'active' => 'admin.content.bundle.*'],
                     ['label' => 'Kategori Produk', 'route' => 'admin.content.product-category.index', 'section' => 'products.categories', 'icon' => 'hospital', 'active' => 'admin.content.product-category.*'],
-                    ['label' => 'Daftar Produk', 'route' => 'admin.content.product.index', 'section' => 'products.catalog', 'icon' => 'tag', 'active' => 'admin.content.product.*'],
+                    ['label' => 'Daftar Produk', 'route' => 'admin.content.product.index', 'section' => 'products.catalog', 'icon' => 'tag', 'active' => ['admin.content.product.*', 'admin.content.product-detail.*']],
                     ['label' => 'Layanan Kami', 'route' => 'admin.content.service.index', 'section' => 'products.services', 'icon' => 'wrench', 'active' => 'admin.content.service.*'],
                     ['label' => 'Komparasi Produk', 'route' => 'admin.content.comparison.index', 'section' => 'products.comparison', 'icon' => 'shield-check', 'active' => 'admin.content.comparison.*'],
                 ]],
                 ['label' => 'Dokumentasi', 'icon' => 'chat', 'children' => [
                     ['label' => 'Berita & Artikel', 'route' => 'admin.content.edit', 'params' => ['section' => 'news.hero'], 'section' => 'news.hero', 'icon' => 'pencil'],
                     ['label' => 'Sorotan', 'route' => 'admin.content.edit', 'params' => ['section' => 'news.highlights'], 'section' => 'news.highlights', 'icon' => 'sparkles'],
-                    ['label' => 'Ruang Publikasi', 'route' => 'admin.content.publication.index', 'section' => 'news.publications', 'icon' => 'mail'],
+                    ['label' => 'Ruang Publikasi', 'route' => 'admin.content.publication.index', 'section' => 'news.publications', 'icon' => 'mail', 'active' => 'admin.content.publication.*'],
                 ]],
                 ['label' => 'Kontak', 'icon' => 'phone', 'children' => [
                     ['label' => 'Halaman Kontak Kami', 'route' => 'admin.content.edit', 'params' => ['section' => 'contact.page'], 'section' => 'contact.page', 'icon' => 'image'],

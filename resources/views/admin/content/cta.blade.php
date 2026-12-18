@@ -47,7 +47,7 @@
             </button>
             <div data-info-panel class="hidden border-t border-[#EEF3F0] px-4 py-3 text-[11px] leading-5 text-[#6B7F77]">
                 <p>{{ __('Tampilan CTA global dipakai pada halaman publik selain beranda. Beranda memakai bagian kontak lengkap.') }}</p>
-                <a href="{{ url('/') }}#kontak" target="_blank" rel="noopener noreferrer" class="mt-1 inline-flex items-center gap-1 font-bold text-forest-700 hover:text-forest-900">
+                <a href="{{ route('contact') }}" target="_blank" rel="noopener noreferrer" class="mt-1 inline-flex items-center gap-1 font-bold text-forest-700 hover:text-forest-900">
                     {{ __('Buka tampilan kontak global') }}
                     <x-icon name="arrow-up-right" class="h-3 w-3" />
                 </a>

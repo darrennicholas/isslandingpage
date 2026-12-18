@@ -118,6 +118,40 @@
             </section>
         </form>
 
+        <form method="POST" action="{{ route('admin.content.update', ['section' => $missionSection]) }}" class="mt-4">
+            @csrf
+            @method('PUT')
+
+            <section class="rounded-[11px] border border-[#E1E8E3] bg-white p-5 shadow-[0_2px_10px_-6px_rgba(11,51,39,0.15)] sm:p-6">
+                <div class="flex items-start justify-between gap-3">
+                    <div>
+                        <h2 class="text-[15px] font-extrabold text-forest-950">{{ __('Pengaturan Section Misi') }}</h2>
+                        <p class="mt-1 text-[11px] leading-5 text-[#7B8A83]">{{ $missionConfig['description'] }}</p>
+                    </div>
+                </div>
+
+                <div class="mt-5 grid gap-4 sm:grid-cols-2">
+                    <div>
+                        <label for="mission-eyebrow" class="block text-[12px] font-bold text-[#21362D]">{{ __('Teks kecil di atas misi') }}</label>
+                        <input id="mission-eyebrow" type="text" name="fields[eyebrow]" value="{{ old('fields.eyebrow', $mission['eyebrow'] ?? '') }}" class="mt-2 h-11 w-full rounded-[9px] border border-[#DDE7E1] bg-white px-3.5 text-sm text-[#21362D] focus:border-forest-500 focus:outline-none focus:ring-2 focus:ring-forest-500/10">
+                    </div>
+                    <div>
+                        <label for="mission-title" class="block text-[12px] font-bold text-[#21362D]">{{ __('Judul section misi') }}</label>
+                        <input id="mission-title" type="text" name="fields[title]" value="{{ old('fields.title', $mission['title'] ?? '') }}" class="mt-2 h-11 w-full rounded-[9px] border border-[#DDE7E1] bg-white px-3.5 text-sm text-[#21362D] focus:border-forest-500 focus:outline-none focus:ring-2 focus:ring-forest-500/10">
+                    </div>
+                </div>
+
+                <div class="mt-6">
+                    <x-cms-status-actions
+                        :status="$mission['status'] ?? 'published'"
+                        status-field="fields[status]"
+                        :cancel-url="route('admin.dashboard')"
+                        :preview-url="url('/tentang-kami')"
+                    />
+                </div>
+            </section>
+        </form>
+
         <section class="mt-4 overflow-hidden rounded-[11px] border border-[#E1E8E3] bg-white">
             <div class="flex flex-col gap-3 border-b border-[#EEF3F0] px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between sm:px-5">
                 <div class="flex flex-col gap-1">

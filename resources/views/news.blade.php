@@ -24,12 +24,12 @@
     {{-- Hero --}}
     @if (($newsHero['status'] ?? 'published') === 'published')
     <section class="relative isolate overflow-hidden bg-[#0A303E] text-white">
-        <img src="{{ asset($newsHero['hero_image_1'] ?? '') }}" alt="" class="absolute inset-0 h-full w-full object-cover object-center opacity-45 md:hidden" aria-hidden="true">
+        <img src="{{ asset($newsHero['hero_image_1'] ?? '') }}" alt="{{ $newsHero['hero_image_1_alt'] ?? '' }}" class="absolute inset-0 h-full w-full object-cover object-center opacity-45 md:hidden" aria-hidden="true">
         <div class="absolute inset-y-0 right-0 hidden w-[60%] items-center p-6 md:flex lg:p-8" aria-hidden="true">
             <div class="grid h-[400px] w-full grid-cols-2 grid-rows-2 gap-3">
                 @foreach ([1, 2, 3, 4] as $index)
                     <div class="flex items-center justify-center overflow-hidden rounded-[16px] border border-white/10 bg-white/10 p-1.5">
-                        <img src="{{ asset($newsHero["hero_image_{$index}"] ?? '') }}" alt="" class="max-h-full max-w-full rounded-[11px] object-contain">
+                        <img src="{{ asset($newsHero["hero_image_{$index}"] ?? '') }}" alt="{{ $newsHero["hero_image_{$index}_alt"] ?? '' }}" class="max-h-full max-w-full rounded-[11px] object-contain">
                     </div>
                 @endforeach
             </div>

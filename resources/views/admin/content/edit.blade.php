@@ -14,8 +14,8 @@
             ? [['id' => null, 'label' => __('Konten Utama'), 'description' => __('Teks dan tombol yang tampil di area utama beranda.'), 'fields' => $configuredFields->reject(fn ($field) => str_starts_with($field['name'], 'slide_'))->values()]]
             : ($section === 'contact.reach' ? [
                 ['label' => __('Judul dan pengantar'), 'description' => __('Konten pembuka halaman kontak.'), 'fields' => $configuredFields->whereIn('name', ['eyebrow', 'title', 'description'])->values()],
-                ['label' => __('Informasi kontak'), 'description' => __('Detail ini juga digunakan pada bagian kontak di footer.'), 'fields' => $configuredFields->whereIn('name', ['info_eyebrow', 'info_title', 'info_description', 'address_title', 'address', 'email_title', 'email_label', 'email_url', 'phone_title', 'phone_label', 'phone_url', 'whatsapp_title', 'whatsapp_label', 'whatsapp_url'])->values()],
-                ['label' => __('Formulir pertanyaan'), 'description' => __('Judul dan keterangan yang mengiringi formulir kontak.'), 'fields' => $configuredFields->whereIn('name', ['form_eyebrow', 'form_title', 'form_description', 'form_note', 'form_submit_label'])->values()],
+                ['label' => __('Informasi kontak'), 'description' => __('Detail ini juga digunakan pada bagian kontak di footer.'), 'fields' => $configuredFields->whereIn('name', ['info_eyebrow', 'info_title', 'info_description', 'address_title', 'address', 'email_title', 'email_label', 'phone_title', 'phone_label', 'whatsapp_title', 'whatsapp_label', 'whatsapp_url'])->values()],
+                ['label' => __('Formulir pertanyaan'), 'description' => __('Judul dan keterangan yang mengiringi formulir kontak.'), 'fields' => $configuredFields->whereIn('name', ['form_eyebrow', 'form_title', 'form_description', 'form_submit_label'])->values()],
             ] : ($section === 'contact.location' ? [
                 ['label' => __('Informasi lokasi'), 'description' => __('Judul dan deskripsi yang tampil di bagian lokasi kantor.'), 'fields' => $configuredFields->whereIn('name', ['eyebrow', 'title', 'description'])->values()],
                 ['label' => __('Titik peta'), 'description' => __('Koordinat ini mengatur peta di halaman kontak dan peta pada footer.'), 'fields' => $configuredFields->whereIn('name', ['latitude', 'longitude'])->values()],
@@ -279,7 +279,6 @@
                                         <p class="mt-1 font-serif text-sm font-semibold text-[#101820]" data-live-text-preview="form_title">{{ $data['form_title'] ?? '' }}</p>
                                         <p class="mt-1 text-[10px] leading-4 text-[#52646B]" data-live-text-preview="form_description">{{ $data['form_description'] ?? '' }}</p>
                                         <div class="mt-3 grid grid-cols-2 gap-1.5"><span class="h-6 rounded border border-[#DDE4E6] bg-white"></span><span class="h-6 rounded border border-[#DDE4E6] bg-white"></span><span class="col-span-2 h-6 rounded border border-[#DDE4E6] bg-white"></span><span class="col-span-2 h-10 rounded border border-[#DDE4E6] bg-white"></span></div>
-                                        <p class="mt-2 text-[8px] text-[#7C898D]" data-live-text-preview="form_note">{{ $data['form_note'] ?? '' }}</p>
                                         <span class="mt-2 inline-flex rounded bg-[#00728A] px-2.5 py-1.5 text-[9px] font-semibold text-white" data-live-text-preview="form_submit_label">{{ $data['form_submit_label'] ?? '' }}</span>
                                     </div>
                                 </div>

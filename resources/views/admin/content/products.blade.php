@@ -29,15 +29,27 @@
                 <thead class="bg-[#F8FAF9] text-[10px] font-bold uppercase tracking-[0.1em] text-[#7B8A83]"><tr><th class="px-4 py-3 sm:px-5">{{ __('Aksi') }}</th><th class="px-4 py-3">{{ __('Gambar') }}</th><th class="px-4 py-3">{{ __('Nama Produk') }}</th><th class="px-4 py-3">{{ __('Kategori') }}</th><th class="px-4 py-3">{{ __('Status') }}</th></tr></thead>
                 <tbody class="divide-y divide-[#EEF3F0]">
                     @forelse ($items as $product)
+                        @php
+                            $isConfigOnly = empty($product['id']);
+                            $editUrl = $isConfigOnly
+                                ? route('admin.content.product-detail.edit', ['slug' => $product['slug']])
+                                : route('admin.content.product.edit', ['item' => $product['id']]);
+                        @endphp
                         <tr>
                             <td class="px-4 py-3.5 sm:px-5"><div class="flex items-center gap-1.5">
-                                <a href="{{ route('admin.content.product.show', ['item' => $product['id']]) }}" title="{{ __('Detail produk') }}" aria-label="{{ __('Detail produk :name', ['name' => $product['name']]) }}" class="grid h-8 w-8 place-items-center rounded-[7px] bg-forest-50 text-forest-700 hover:bg-forest-100"><x-icon name="eye" class="h-4 w-4" /></a>
-                                <a href="{{ route('admin.content.product.edit', ['item' => $product['id']]) }}" title="{{ __('Edit produk') }}" aria-label="{{ __('Edit produk :name', ['name' => $product['name']]) }}" class="grid h-8 w-8 place-items-center rounded-[7px] bg-forest-50 text-forest-700 hover:bg-forest-100"><x-icon name="pencil" class="h-4 w-4" /></a>
-                                <form method="POST" action="{{ route('admin.content.product.destroy', ['item' => $product['id']]) }}" onsubmit="return confirm('{{ __('Hapus produk :name?', ['name' => $product['name']]) }}')">@csrf @method('DELETE')<button title="{{ __('Hapus produk') }}" aria-label="{{ __('Hapus produk :name', ['name' => $product['name']]) }}" class="grid h-8 w-8 place-items-center rounded-[7px] bg-red-50 text-red-600 hover:bg-red-100"><x-icon name="trash" class="h-4 w-4" /></button></form>
+                                @if (! $isConfigOnly)
+                                    <a href="{{ route('admin.content.product.show', ['item' => $product['id']]) }}" title="{{ __('Detail produk') }}" aria-label="{{ __('Detail produk :name', ['name' => $product['name']]) }}" class="grid h-8 w-8 place-items-center rounded-[7px] bg-forest-50 text-forest-700 hover:bg-forest-100"><x-icon name="eye" class="h-4 w-4" /></a>
+                                @else
+                                    <a href="{{ route('product.show', $product['slug']) }}" target="_blank" rel="noopener noreferrer" title="{{ __('Pratinjau halaman produk') }}" aria-label="{{ __('Pratinjau halaman produk :name', ['name' => $product['name']]) }}" class="grid h-8 w-8 place-items-center rounded-[7px] bg-forest-50 text-forest-700 hover:bg-forest-100"><x-icon name="eye" class="h-4 w-4" /></a>
+                                @endif
+                                <a href="{{ $editUrl }}" title="{{ __('Edit produk') }}" aria-label="{{ __('Edit produk :name', ['name' => $product['name']]) }}" class="grid h-8 w-8 place-items-center rounded-[7px] bg-forest-50 text-forest-700 hover:bg-forest-100"><x-icon name="pencil" class="h-4 w-4" /></a>
+                                @if (! $isConfigOnly)
+                                    <form method="POST" action="{{ route('admin.content.product.destroy', ['item' => $product['id']]) }}" onsubmit="return confirm('{{ __('Hapus produk :name?', ['name' => $product['name']]) }}')">@csrf @method('DELETE')<button title="{{ __('Hapus produk') }}" aria-label="{{ __('Hapus produk :name', ['name' => $product['name']]) }}" class="grid h-8 w-8 place-items-center rounded-[7px] bg-red-50 text-red-600 hover:bg-red-100"><x-icon name="trash" class="h-4 w-4" /></button></form>
+                                @endif
                             </div></td>
                             <td class="px-4 py-3"><img src="{{ asset($product['image']) }}" alt="{{ $product['name'] }}" class="h-14 w-20 rounded-md bg-[#EEF3EF] object-contain"></td>
-                            <td class="px-4 py-3"><p class="font-bold text-[#21362D]">{{ $product['name'] }}</p><p class="mt-1 text-[10px] text-[#7B8A83]">{{ $product['brand'] }} · {{ $product['slug'] }}</p></td>
-                            <td class="px-4 py-3">{{ collect(\App\Models\CmsSection::productCategories(\App\Models\CmsSection::content('products.categories')))->firstWhere('slug', $product['category'])['name'] ?? $product['category'] }}</td>
+                            <td class="px-4 py-3"><p class="font-bold text-[#21362D]">{{ $product['name'] }}</p><p class="mt-1 text-[10px] text-[#7B8A83]">{{ $product['brand'] }} · {{ $product['slug'] }} @if ($isConfigOnly)<span class="ml-1 rounded-full bg-[#F2F6F4] px-1.5 py-0.5 text-[9px] font-bold text-[#5F7068]">{{ __('Config') }}</span>@endif</p></td>
+                            <td class="px-4 py-3">{{ $product['category_name'] ?? $product['category'] }}</td>
                             <td class="px-4 py-3"><span class="rounded-full px-2.5 py-1 text-[10px] font-bold {{ $product['status'] === 'published' ? 'bg-forest-50 text-forest-700' : 'bg-amber-50 text-amber-700' }}">{{ $product['status'] === 'published' ? __('Terbit') : __('Draf') }}</span></td>
                         </tr>
                     @empty

@@ -23,7 +23,7 @@
             <a href="{{ route('about') }}" class="{{ $navBase }} {{ $isAbout ? 'border-[#0A303E] font-semibold text-iss-900' : 'border-transparent font-medium text-[#0A303E]/70' }}">{{ __('Tentang Kami') }}</a>
             <a href="{{ route('products') }}" class="{{ $navBase }} {{ $isProducts ? 'border-[#0A303E] font-semibold text-iss-900' : 'border-transparent font-medium text-[#0A303E]/70' }}">{{ __('Produk') }}</a>
             <a href="{{ route('news') }}" class="{{ $navBase }} {{ $isNews ? 'border-[#0A303E] font-semibold text-iss-900' : 'border-transparent font-medium text-[#0A303E]/70' }}">{{ __('Berita & Artikel') }}</a>
-            <a href="{{ url('/#kontak') }}" class="{{ $navBase }} border-transparent font-medium text-[#0A303E]/70">{{ __('Karir') }}</a>
+            <a href="{{ route('contact') }}" class="{{ $navBase }} border-transparent font-medium text-[#0A303E]/70">{{ __('Karir') }}</a>
         </nav>
 
         <div class="hidden shrink-0 items-center gap-4 lg:flex xl:gap-6">
@@ -33,7 +33,7 @@
                 <span class="text-[#0A303E]/35">|</span>
                 <a href="{{ route('language.switch', 'en') }}" hreflang="en" lang="en" class="{{ app()->getLocale() === 'en' ? 'font-bold text-[#0A303E]' : 'font-medium text-[#0A303E]/55 hover:text-[#006786]' }}">EN</a>
             </div>
-            <a href="{{ url('/#kontak') }}" class="inline-flex h-[42px] items-center justify-center rounded-[2px] bg-[#006786] px-4 text-[12px] font-semibold text-white transition hover:bg-[#00536c] xl:px-5 xl:text-[13px]">
+            <a href="{{ route('contact') }}" class="inline-flex h-[42px] items-center justify-center rounded-[2px] bg-[#006786] px-4 text-[12px] font-semibold text-white transition hover:bg-[#00536c] xl:px-5 xl:text-[13px]">
                 {{ __('Hubungi Sales') }}
             </a>
         </div>
@@ -57,10 +57,10 @@
             <a href="{{ route('about') }}" class="rounded-[2px] px-4 py-3.5 text-sm font-semibold text-slate-600 hover:bg-[#E8F8FA]">{{ __('Tentang Kami') }}</a>
             <a href="{{ route('products') }}" class="rounded-[2px] px-4 py-3.5 text-sm font-semibold text-slate-600 hover:bg-[#E8F8FA]">{{ __('Produk') }}</a>
             <a href="{{ route('news') }}" class="rounded-[2px] px-4 py-3.5 text-sm font-semibold text-slate-600 hover:bg-[#E8F8FA]">{{ __('Berita & Artikel') }}</a>
-            <a href="{{ url('/#kontak') }}" class="rounded-[2px] px-4 py-3.5 text-sm font-semibold text-slate-600 hover:bg-[#E8F8FA]">{{ __('Karir') }}</a>
+            <a href="{{ route('contact') }}" class="rounded-[2px] px-4 py-3.5 text-sm font-semibold text-slate-600 hover:bg-[#E8F8FA]">{{ __('Karir') }}</a>
 
             <div class="mt-3 flex flex-col gap-3">
-                <a href="{{ url('/#kontak') }}" class="inline-flex h-12 items-center justify-center rounded-[2px] bg-[#006786] px-5 text-sm font-semibold text-white">
+                <a href="{{ route('contact') }}" class="inline-flex h-12 items-center justify-center rounded-[2px] bg-[#006786] px-5 text-sm font-semibold text-white">
                     {{ __('Hubungi Sales') }}
                 </a>
                 <div class="inline-flex h-10 items-center gap-2 self-start border border-[#0A303E]/20 px-3 text-[11px]" aria-label="{{ __('Pilih bahasa') }}">

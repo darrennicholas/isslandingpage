@@ -7,6 +7,8 @@
     @php
         $productsHero = \App\Models\CmsSection::content('products.hero');
         $productsPortfolio = \App\Models\CmsSection::content('products.portfolio');
+        $productDetail = \App\Models\CmsSection::content('products.detail');
+        $productDetailOverrides = \App\Models\CmsSection::productDetailOverrides($productDetail);
         $productsCategoriesSection = \App\Models\CmsSection::content('products.categories');
         $productsServices = \App\Models\CmsSection::content('products.services');
         $services = collect(\App\Models\CmsSection::serviceItems($productsServices))
@@ -33,6 +35,7 @@
                 'brand' => $product['brand'],
             ])
             ->filter(fn (array $product): bool => $productCategories->contains('slug', $product['filter']))
+            ->filter(fn (array $product): bool => ($productDetailOverrides[$product['slug']]['status'] ?? 'published') === 'published')
             ->values();
     @endphp
     {{-- Hero --}}
@@ -149,24 +152,24 @@
         <div class="mx-auto w-full max-w-[1342px] px-6 py-10 lg:px-8 lg:py-12">
             <div class="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
                 <div>
-                    <p class="text-[10px] font-bold uppercase tracking-[0.18em] text-[#1B84A3]">{{ __('Portfolio Produk') }}</p>
+                    <p class="text-[10px] font-bold uppercase tracking-[0.18em] text-[#1B84A3]">{{ __($productDetail['catalog_eyebrow'] ?? 'Portfolio Produk') }}</p>
                     <h2 id="catalog-title" class="mt-3 font-serif text-[2rem] font-medium leading-[1.12] text-[#0A303E] sm:text-[2.7rem]">
-                        {{ __('Jelajahi Produk Kami.') }}
+                        {{ __($productDetail['catalog_title'] ?? 'Jelajahi Produk Kami.') }}
                     </h2>
                     <p class="mt-2 max-w-[520px] text-sm leading-6 text-[#5B6B70]">
-                        {{ __('Temukan produk yang tepat untuk kebutuhan fasilitas kesehatan Anda.') }}
+                        {{ __($productDetail['catalog_description'] ?? 'Temukan produk yang tepat untuk kebutuhan fasilitas kesehatan Anda.') }}
                     </p>
                 </div>
                 <div class="shrink-0 text-left text-[11px] text-[#5B6B70] lg:text-right">
-                    <p><span class="font-bold text-[#0A303E]"><span data-product-count>{{ $products->count() }}</span> {{ __('produk') }}</span></p>
-                    <p class="mt-1">{{ __('Total katalog:') }} <span class="font-semibold text-[#0A303E]">{{ $products->count() }} {{ __('produk') }}</span></p>
+                    <p><span class="font-bold text-[#0A303E]"><span data-product-count>{{ $products->count() }}</span> {{ __($productDetail['catalog_count_label'] ?? 'produk') }}</span></p>
+                    <p class="mt-1">{{ __($productDetail['catalog_total_label'] ?? 'Total katalog:') }} <span class="font-semibold text-[#0A303E]">{{ $products->count() }} {{ __($productDetail['catalog_count_label'] ?? 'produk') }}</span></p>
                 </div>
             </div>
 
             <div class="mt-7 flex max-w-[1100px] flex-wrap gap-2">
                 <button type="button" class="product-filter is-active" data-product-filter="all">
                     <x-icon name="grid" class="h-3.5 w-3.5 text-[#1B84A3]" />
-                    {{ __('All Products') }}
+                    {{ __($productDetail['catalog_all_products'] ?? 'All Products') }}
                 </button>
                 @foreach ($productCategories as $category)
                     <button type="button" class="product-filter" data-product-filter="{{ $category['slug'] }}">
@@ -174,21 +177,21 @@
                         {{ __($category['name']) }}
                     </button>
                 @endforeach
-                <label class="product-filter"><span class="sr-only">{{ __('Pilih kategori') }}</span><select data-product-category class="bg-transparent text-inherit focus:outline-none"><option value="all">{{ __('All Categories') }}</option>@foreach ($productCategories as $category)<option value="{{ $category['slug'] }}">{{ __($category['name']) }}</option>@endforeach</select></label>
+                <label class="product-filter"><span class="sr-only">{{ __('Pilih kategori') }}</span><select data-product-category class="bg-transparent text-inherit focus:outline-none"><option value="all">{{ __($productDetail['catalog_all_categories'] ?? 'All Categories') }}</option>@foreach ($productCategories as $category)<option value="{{ $category['slug'] }}">{{ __($category['name']) }}</option>@endforeach</select></label>
             </div>
 
             <div class="mt-6 flex flex-col gap-3 border-t border-[#D8E1E3] pt-4 sm:flex-row sm:items-center sm:justify-between">
                 <div class="flex items-center gap-3 text-[11px] text-[#5B6B70]">
                     <span class="inline-flex items-center gap-1.5 font-semibold text-[#0A303E]">
                         <x-icon name="check" class="h-3.5 w-3.5 text-[#1B84A3]" />
-                        <span data-product-count>{{ $products->count() }}</span> {{ __('produk') }}
+                        <span data-product-count>{{ $products->count() }}</span> {{ __($productDetail['catalog_count_label'] ?? 'produk') }}
                     </span>
-                    <button type="button" data-product-reset class="text-[11px] font-semibold text-[#1B84A3]">{{ __('Hapus filter') }}</button>
+                    <button type="button" data-product-reset class="text-[11px] font-semibold text-[#1B84A3]">{{ __($productDetail['catalog_reset_filter'] ?? 'Hapus filter') }}</button>
                 </div>
                 <div class="flex flex-col gap-2 sm:flex-row">
                     <label class="relative block">
                         <x-icon name="search" class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#7C9299]" />
-                        <input type="search" data-product-search placeholder="{{ __('Search by product name') }}" class="h-10 w-full rounded-[2px] border border-[#D5DEE0] bg-white pl-9 pr-3 text-[11px] text-[#0A303E] placeholder:text-[#8CA2AA] focus:border-[#1B84A3] focus:outline-none sm:w-[240px]">
+                        <input type="search" data-product-search placeholder="{{ __($productDetail['catalog_search_placeholder'] ?? 'Search by product name') }}" class="h-10 w-full rounded-[2px] border border-[#D5DEE0] bg-white pl-9 pr-3 text-[11px] text-[#0A303E] placeholder:text-[#8CA2AA] focus:border-[#1B84A3] focus:outline-none sm:w-[240px]">
                     </label>
                 </div>
             </div>
@@ -206,7 +209,7 @@
                             <h3 class="mt-1 font-serif text-[1.1rem] font-medium leading-tight text-[#0A303E]">{{ __($product['name']) }}</h3>
                             <p class="mt-1 text-[10px] leading-4 text-[#5B6B70]">{{ __($product['desc']) }}</p>
                             <a href="{{ route('product.show', $product['slug']) }}" class="mt-4 flex items-center justify-between gap-3 border-t border-[#ECF0F1] pt-3 text-[10px] font-semibold text-[#1B84A3] transition hover:text-[#0A303E]">
-                                {{ __('View product profile') }}
+                                {{ __($productDetail['product_card_link_label'] ?? 'View product profile') }}
                                 <x-icon name="arrow-up-right" class="h-3.5 w-3.5" />
                             </a>
                         </div>
@@ -214,7 +217,7 @@
                 @endforeach
             </div>
 
-            <p data-product-empty class="hidden py-12 text-center text-sm text-[#5B6B70]">{{ __('Produk tidak ditemukan. Coba kata kunci atau kategori lain.') }}</p>
+            <p data-product-empty class="hidden py-12 text-center text-sm text-[#5B6B70]">{{ __($productDetail['catalog_empty_text'] ?? 'Produk tidak ditemukan. Coba kata kunci atau kategori lain.') }}</p>
 
             <div class="mt-12 grid gap-8 border-t border-[#D8E1E3] pt-8 md:grid-cols-3">
                 @foreach ([
@@ -281,8 +284,12 @@
                                 <p class="text-[8px] font-bold uppercase tracking-[0.14em] text-[#1B84A3]">{{ $service['eyebrow'] }}</p>
                                 <h3 class="mt-1 font-serif text-[1.1rem] font-medium leading-tight text-[#0A303E]">{{ $service['name'] }}</h3>
                                 <p class="mt-1 text-[10px] leading-4 text-[#5B6B70]">{{ $service['description'] }}</p>
-                                <a href="{{ url($service['url']) }}" class="mt-4 flex items-center justify-between gap-3 border-t border-[#ECF0F1] pt-3 text-[10px] font-semibold text-[#1B84A3] transition hover:text-[#0A303E]">
-                                    {{ __('View product profile') }}
+                                @php
+                                    $serviceUrl = trim((string) $service['url']);
+                                    $serviceHref = in_array($serviceUrl, ['#kontak', '/#kontak'], true) ? route('contact') : (preg_match('/^(https?:\/\/|#|mailto:|tel:)/', $serviceUrl) ? $serviceUrl : url($serviceUrl));
+                                @endphp
+                                <a href="{{ $serviceHref }}" class="mt-4 flex items-center justify-between gap-3 border-t border-[#ECF0F1] pt-3 text-[10px] font-semibold text-[#1B84A3] transition hover:text-[#0A303E]">
+                                    {{ __($productDetail['service_card_link_label'] ?? 'View product profile') }}
                                     <x-icon name="arrow-up-right" class="h-3.5 w-3.5" />
                                 </a>
                             </div>
@@ -415,7 +422,7 @@
 
                                 <div class="mt-4 flex justify-center">
                                     <a href="{{ url($compareUrl) }}" class="inline-flex items-center gap-2 text-[11px] font-semibold text-[#0A303E] transition hover:text-[#1B84A3]">
-                                        {{ __('View product profile') }}
+                                        {{ __($productDetail['comparison_card_link_label'] ?? 'View product profile') }}
                                         <x-icon name="arrow-up-right" class="h-3.5 w-3.5" />
                                     </a>
                                 </div>

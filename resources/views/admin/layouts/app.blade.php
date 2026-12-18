@@ -78,6 +78,7 @@
                                                 @endphp
                                                 <a
                                                     href="{{ $childHref }}"
+                                                    @if ($isChildActive) aria-current="page" @endif
                                                     data-admin-nav-item
                                                     data-nav-label="{{ strtolower(__($child['label'])) }}"
                                                     class="group relative flex h-[40px] items-center gap-3 rounded-[7px] px-3 text-[12px] transition {{ $isChildActive ? 'bg-forest-50 font-semibold text-forest-800' : 'font-medium text-[#5F7068] hover:bg-[#F6F9F7] hover:text-forest-800' }}"
@@ -94,6 +95,7 @@
                                 @else
                                 <a
                                     href="{{ $href }}"
+                                    @if ($isActive) aria-current="page" @endif
                                     @if (! empty($item['external'])) target="_blank" rel="noopener noreferrer" @endif
                                     data-admin-nav-item
                                     data-nav-label="{{ strtolower(__($item['label'])) }}"
@@ -170,7 +172,24 @@
 
             <main class="min-h-0 flex-1 overflow-y-auto p-4 sm:p-6 lg:p-7">
                 @php
-                    $showContentLocaleTabs = request()->routeIs('admin.content.*');
+                    $showContentLocaleTabs = request()->routeIs('admin.content.*')
+                        && ! in_array(request()->route()?->getName(), [
+                            'admin.content.product.index',
+                            'admin.content.product-detail.index',
+                            'admin.content.product-category.index',
+                            'admin.content.service.index',
+                            'admin.content.comparison.index',
+                            'admin.content.publication.index',
+                            'admin.content.bundle.detail.index',
+                            'admin.content.vision-missions',
+                        ], true)
+                        && ! in_array(request()->route('section'), [
+                            'home.hero',
+                            'home.categories',
+                            'home.news',
+                            'about.missions',
+                            'products.bundles',
+                        ], true);
                 @endphp
                 @if ($showContentLocaleTabs)
                     <div data-content-locale-tabs class="mx-auto mb-3 hidden w-full max-w-[1400px]">
@@ -221,6 +240,15 @@
         const placeContentLocaleTabs = () => {
             const tabs = document.querySelector('[data-content-locale-tabs]');
             if (!tabs) return;
+
+            const slots = [...document.querySelectorAll('[data-content-locale-tabs-slot]')];
+            const slot = slots.find((element) => element.offsetParent !== null) ?? slots[0];
+
+            if (slot) {
+                slot.appendChild(tabs);
+                tabs.classList.remove('hidden', 'mx-auto', 'mb-3', 'max-w-[1400px]');
+                return;
+            }
 
             const editorHeading = document.querySelector('main form h2');
             const editorDescription = editorHeading?.nextElementSibling?.matches('p') ? editorHeading.nextElementSibling : editorHeading;

@@ -1,25 +1,37 @@
+@php
+    $contactSocial = \App\Models\CmsSection::content('contact.social');
+    $footerPublished = ($contactSocial['status'] ?? 'published') === 'published';
+@endphp
+@if ($footerPublished)
 <footer id="site-footer" class="relative overflow-hidden bg-[#0A303E] text-white">
     @php
         $contactInfo = \App\Models\CmsSection::content('contact.info');
-        $contactSocial = \App\Models\CmsSection::content('contact.social');
-        $globalContact = \App\Models\CmsSection::content('home.cta');
-        if (($globalContact['status'] ?? 'published') !== 'published') {
-            $globalContact = [];
-        }
+        $contactInfoPublished = ($contactInfo['status'] ?? 'published') === 'published';
         $mapLatitude = trim((string) ($contactSocial['map_latitude'] ?? ''));
         $mapLongitude = trim((string) ($contactSocial['map_longitude'] ?? ''));
         $mapQuery = ($mapLatitude !== '' && $mapLongitude !== '')
             ? $mapLatitude.','.$mapLongitude
             : ($contactInfo['address'] ?? 'Green Sedayu Biz Park Jakarta');
         $mapSrc = 'https://maps.google.com/maps?q='.urlencode($mapQuery).'&z=16&output=embed';
-        $mapLink = trim((string) ($contactSocial['map_link'] ?? '')) !== ''
-            ? $contactSocial['map_link']
-            : (($mapLatitude !== '' && $mapLongitude !== '')
-                ? 'https://maps.google.com/?q='.$mapLatitude.','.$mapLongitude
-                : ($contactInfo['maps_url'] ?? '#'));
+        $mapLink = trim((string) ($contactInfo['maps_url'] ?? '')) !== ''
+            ? $contactInfo['maps_url']
+            : (trim((string) ($contactSocial['map_link'] ?? '')) !== ''
+                ? $contactSocial['map_link']
+                : (($mapLatitude !== '' && $mapLongitude !== '')
+                    ? 'https://maps.google.com/?q='.$mapLatitude.','.$mapLongitude
+                    : '#'));
+        $contactEmailLabel = trim((string) ($contactInfo['email_label'] ?? ''));
+        $contactEmailHref = $contactEmailLabel === ''
+            ? '#'
+            : (str_starts_with($contactEmailLabel, 'mailto:') ? $contactEmailLabel : 'mailto:'.$contactEmailLabel);
+        $contactPhoneLabel = trim((string) ($contactInfo['phone_label'] ?? ''));
+        $contactPhoneDigits = preg_replace('/(?!^\+)[^\d+]/', '', $contactPhoneLabel);
+        $contactPhoneHref = $contactPhoneLabel === ''
+            ? '#'
+            : (str_starts_with($contactPhoneLabel, 'tel:') ? $contactPhoneLabel : ($contactPhoneDigits === '' ? '#' : 'tel:'.$contactPhoneDigits));
     @endphp
     <div class="mx-auto w-full max-w-[920px] px-5 pb-8 pt-14 sm:px-6 lg:px-0 lg:pt-16 2xl:max-w-[1193px]">
-        <div class="grid gap-12 md:grid-cols-2 lg:grid-cols-[1.1fr_0.8fr_0.85fr_1.25fr] lg:gap-8">
+        <div class="grid gap-12 md:grid-cols-2 {{ $contactInfoPublished ? 'lg:grid-cols-[1.1fr_0.8fr_0.85fr_1.25fr]' : 'lg:grid-cols-[1.1fr_0.8fr_0.85fr]' }} lg:gap-8">
             <div>
                 <div class="flex items-center gap-2.5">
                     <img
@@ -65,7 +77,11 @@
                 <ul class="mt-4 space-y-3 text-[15px]">
                     @for ($i = 1; $i <= 6; $i++)
                         @if (! empty($contactSocial["quick_{$i}_label"]))
-                            <li><a href="{{ url($contactSocial["quick_{$i}_url"] ?? '/') }}" class="text-white/75 transition hover:text-white">{{ $contactSocial["quick_{$i}_label"] }}</a></li>
+                            @php
+                                $quickUrl = trim((string) ($contactSocial["quick_{$i}_url"] ?? '/'));
+                                $quickHref = in_array($quickUrl, ['#kontak', '/#kontak'], true) ? route('contact') : url($quickUrl);
+                            @endphp
+                            <li><a href="{{ $quickHref }}" class="text-white/75 transition hover:text-white">{{ $contactSocial["quick_{$i}_label"] }}</a></li>
                         @endif
                     @endfor
                 </ul>
@@ -82,6 +98,7 @@
                 </ul>
             </div>
 
+            @if ($contactInfoPublished)
             <div>
                 <h2 class="text-[10px] font-bold uppercase tracking-[0.18em] text-[#A9D9E0]">{{ __('Kontak') }}</h2>
                 <ul class="mt-4 space-y-3 text-[15px]">
@@ -90,15 +107,15 @@
                     </li>
                     <li class="flex items-center gap-3">
                         <x-icon name="phone" class="h-4 w-4 shrink-0 text-[#A9D9E0]" />
-                        <a href="{{ $contactInfo['phone_url'] }}" class="text-white/75 transition hover:text-white">{{ $contactInfo['phone_label'] }}</a>
+                        <a href="{{ $contactPhoneHref }}" class="text-white/75 transition hover:text-white">{{ $contactInfo['phone_label'] }}</a>
                     </li>
                     <li class="flex items-center gap-3">
                         <x-icon name="mail" class="h-4 w-4 shrink-0 text-[#A9D9E0]" />
-                        <a href="{{ $contactInfo['email_url'] }}" class="break-all text-white/75 transition hover:text-white">{{ $contactInfo['email_label'] }}</a>
+                        <a href="{{ $contactEmailHref }}" class="break-all text-white/75 transition hover:text-white">{{ $contactInfo['email_label'] }}</a>
                     </li>
                     <li class="flex items-center gap-3">
                         <x-icon name="whatsapp" class="h-4 w-4 shrink-0 text-[#A9D9E0]" />
-                        <a href="{{ $globalContact['whatsapp_url'] ?? $contactInfo['whatsapp_url'] }}" target="_blank" rel="noopener noreferrer" class="text-white/75 transition hover:text-white">{{ $globalContact['whatsapp_label'] ?? $contactInfo['whatsapp_label'] }}</a>
+                        <a href="{{ $contactInfo['whatsapp_url'] ?? '#' }}" target="_blank" rel="noopener noreferrer" class="text-white/75 transition hover:text-white">{{ $contactInfo['whatsapp_label'] ?? '' }}</a>
                     </li>
                 </ul>
 
@@ -110,6 +127,7 @@
                     <x-icon name="arrow-up-right" class="h-3 w-3" />
                 </a>
             </div>
+            @endif
         </div>
 
         <div class="mt-10 flex flex-col gap-4 border-t border-white/10 pt-5 text-[11px] text-white/50 sm:flex-row sm:items-center sm:justify-between">
@@ -118,3 +136,4 @@
         </div>
     </div>
 </footer>
+@endif
