@@ -36,6 +36,21 @@ class AdminContentController extends Controller
     {
         $config = $this->sectionConfig($section);
         $data = $this->content($section);
+
+        if ($section === 'contact.reach') {
+            $contactInfo = $this->content('contact.info');
+
+            foreach (['address', 'phone_label', 'phone_url', 'email_label', 'email_url', 'whatsapp_label', 'whatsapp_url'] as $field) {
+                $data[$field] = $contactInfo[$field] ?? $data[$field] ?? '';
+            }
+        }
+
+        if ($section === 'contact.location') {
+            $contactSocial = $this->content('contact.social');
+            $data['latitude'] = $contactSocial['map_latitude'] ?? $data['latitude'] ?? '-6.1528';
+            $data['longitude'] = $contactSocial['map_longitude'] ?? $data['longitude'] ?? '106.7068';
+        }
+
         $record = CmsSection::query()->where('key', CmsSection::storageKey($section, $this->contentLocale()))->first();
         $view = match ($section) {
             'home.stats' => 'admin.content.stats',
@@ -2102,6 +2117,7 @@ class AdminContentController extends Controller
         $rules = [
             'item.label' => ['required', 'string', 'max:120'],
             'item.description' => ['nullable', 'string', 'max:600'],
+            'item.image_alt' => ['nullable', 'string', 'max:160'],
             'item.url' => ['nullable', 'string', 'max:255'],
             'item.status' => ['required', Rule::in(['published', 'draft'])],
             'item_image' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:4096'],
@@ -2109,14 +2125,21 @@ class AdminContentController extends Controller
         $attributes = [
             'item.label' => 'Label bundling',
             'item.description' => 'Deskripsi bundling',
+            'item.image_alt' => 'Alt text gambar bundling',
             'item.url' => 'URL bundling',
             'item.status' => 'Status bundling',
             'item_image' => 'Gambar bundling',
         ];
 
         foreach ($config['fields'] as $field) {
-            $rules["fields.{$field['name']}"] = $field['rules'] ?? ['nullable', 'string'];
-            $attributes["fields.{$field['name']}"] = $field['label'];
+            $key = "fields.{$field['name']}";
+
+            if (! $request->exists($key)) {
+                continue;
+            }
+
+            $rules[$key] = $field['rules'] ?? ['nullable', 'string'];
+            $attributes[$key] = $field['label'];
         }
 
         $request->validate($rules, [], $attributes);
@@ -2132,6 +2155,7 @@ class AdminContentController extends Controller
         return [
             'label' => (string) $request->input('item.label'),
             'description' => (string) $request->input('item.description', ''),
+            'image_alt' => (string) $request->input('item.image_alt', ''),
             'url' => (string) $request->input('item.url', ''),
             'status' => (string) $request->input('item.status'),
         ];
@@ -2441,6 +2465,23 @@ class AdminContentController extends Controller
         }
 
         $this->saveSection($section, $data);
+
+        if ($section === 'contact.reach') {
+            $contactInfo = $this->content('contact.info');
+
+            foreach (['address', 'phone_label', 'phone_url', 'email_label', 'email_url', 'whatsapp_label', 'whatsapp_url'] as $field) {
+                $contactInfo[$field] = $data[$field] ?? '';
+            }
+
+            $this->saveSection('contact.info', $contactInfo);
+        }
+
+        if ($section === 'contact.location') {
+            $contactSocial = $this->content('contact.social');
+            $contactSocial['map_latitude'] = $data['latitude'] ?? '-6.1528';
+            $contactSocial['map_longitude'] = $data['longitude'] ?? '106.7068';
+            $this->saveSection('contact.social', $contactSocial);
+        }
 
         $redirect = $section === 'about.vision'
             ? redirect()->route('admin.content.vision-missions')

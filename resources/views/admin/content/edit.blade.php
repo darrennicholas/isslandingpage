@@ -5,18 +5,28 @@
 @section('content')
     @php
         $isHeroSection = $section === 'home.hero';
+        $isContactSection = in_array($section, ['contact.page', 'contact.reach', 'contact.location'], true);
+        $pagePreviewUrl = $isContactSection ? route('contact') : url('/');
         $heroSlides = $isHeroSection ? \App\Models\CmsSection::heroSlides($data) : [];
         $heroSlideCount = count($heroSlides);
+        $configuredFields = collect($config['fields'])->reject(fn ($field) => $field['name'] === 'status');
         $fieldGroups = $isHeroSection
-            ? [['id' => null, 'label' => __('Konten Utama'), 'description' => __('Teks dan tombol yang tampil di area utama beranda.'), 'fields' => collect($config['fields'])->reject(fn ($field) => str_starts_with($field['name'], 'slide_'))->reject(fn ($field) => $field['name'] === 'status')->values()]]
-            : [['label' => null, 'description' => null, 'fields' => collect($config['fields'])->reject(fn ($field) => $field['name'] === 'status')->values()]];
+            ? [['id' => null, 'label' => __('Konten Utama'), 'description' => __('Teks dan tombol yang tampil di area utama beranda.'), 'fields' => $configuredFields->reject(fn ($field) => str_starts_with($field['name'], 'slide_'))->values()]]
+            : ($section === 'contact.reach' ? [
+                ['label' => __('Judul dan pengantar'), 'description' => __('Konten pembuka halaman kontak.'), 'fields' => $configuredFields->whereIn('name', ['eyebrow', 'title', 'description'])->values()],
+                ['label' => __('Informasi kontak'), 'description' => __('Detail ini juga digunakan pada bagian kontak di footer.'), 'fields' => $configuredFields->whereIn('name', ['info_eyebrow', 'info_title', 'info_description', 'address_title', 'address', 'email_title', 'email_label', 'email_url', 'phone_title', 'phone_label', 'phone_url', 'whatsapp_title', 'whatsapp_label', 'whatsapp_url'])->values()],
+                ['label' => __('Formulir pertanyaan'), 'description' => __('Judul dan keterangan yang mengiringi formulir kontak.'), 'fields' => $configuredFields->whereIn('name', ['form_eyebrow', 'form_title', 'form_description', 'form_note', 'form_submit_label'])->values()],
+            ] : ($section === 'contact.location' ? [
+                ['label' => __('Informasi lokasi'), 'description' => __('Judul dan deskripsi yang tampil di bagian lokasi kantor.'), 'fields' => $configuredFields->whereIn('name', ['eyebrow', 'title', 'description'])->values()],
+                ['label' => __('Titik peta'), 'description' => __('Koordinat ini mengatur peta di halaman kontak dan peta pada footer.'), 'fields' => $configuredFields->whereIn('name', ['latitude', 'longitude'])->values()],
+            ] : [['label' => null, 'description' => null, 'fields' => $configuredFields->values()]]));
         $hasStatusField = collect($config['fields'])->contains(fn ($field) => $field['name'] === 'status');
     @endphp
 
     <div class="mx-auto w-full max-w-[1200px]">
         <div class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
             <div>
-                <p class="text-[10px] font-bold uppercase tracking-[0.12em] text-[#7B8A83]">{{ $isHeroSection ? __('Pengaturan Konten / Beranda / Hero / Banner') : __('CMS / Konten Beranda / :section', ['section' => $config['label']]) }}</p>
+                <p class="text-[10px] font-bold uppercase tracking-[0.12em] text-[#7B8A83]">{{ $isHeroSection ? __('Pengaturan Konten / Beranda / Hero / Banner') : ($isContactSection ? __('Konten Landing Page / Kontak / :section', ['section' => $config['label']]) : __('CMS / Konten Beranda / :section', ['section' => $config['label']])) }}</p>
                 <h1 class="mt-1 text-[26px] font-extrabold tracking-[-0.03em] text-forest-950 sm:text-[30px]">{{ $config['label'] }}</h1>
                 @unless ($isHeroSection)
                     <p class="mt-1.5 text-xs leading-5 text-[#7B8A83]">{{ $config['description'] }}</p>
@@ -29,7 +39,7 @@
                     {{ __('Tambah Data') }}
                 </a>
             @else
-                <a href="{{ url('/') }}" target="_blank" rel="noopener noreferrer" class="inline-flex h-10 shrink-0 items-center gap-2 rounded-[8px] border border-[#DDE7E1] bg-white px-3.5 text-[11px] font-bold text-[#21362D] transition hover:border-forest-300 hover:bg-forest-50">
+                <a href="{{ $pagePreviewUrl }}" target="_blank" rel="noopener noreferrer" class="inline-flex h-10 shrink-0 items-center gap-2 rounded-[8px] border border-[#DDE7E1] bg-white px-3.5 text-[11px] font-bold text-[#21362D] transition hover:border-forest-300 hover:bg-forest-50">
                     <x-icon name="arrow-up-right" class="h-3.5 w-3.5 text-forest-700" />
                     {{ __('Lihat Halaman') }}
                 </a>
@@ -145,6 +155,13 @@
             @method('PUT')
 
             <div class="rounded-[11px] border border-[#E1E8E3] bg-white p-5 shadow-[0_2px_10px_-6px_rgba(11,51,39,0.15)] sm:p-6">
+                @if ($section === 'contact.page')
+                    <div class="mb-5 border-b border-[#EEF3F0] pb-4">
+                        <h2 class="text-sm font-extrabold text-forest-950">{{ __('Konten Banner Kontak') }}</h2>
+                        <p class="mt-1 text-[11px] leading-5 text-[#7B8A83]">{{ __('Pilih gambar latar dan lihat hasilnya di pratinjau sebelum menyimpan.') }}</p>
+                    </div>
+                @endif
+
                 <div class="space-y-6">
                     @foreach ($fieldGroups as $group)
                         <section @if (! empty($group['id'])) id="{{ $group['id'] }}" @endif>
@@ -167,16 +184,16 @@
                                         <label for="field-{{ $name }}" class="block text-[12px] font-bold text-[#21362D]">{{ $field['label'] }}</label>
 
                                         @if ($type === 'textarea')
-                                            <textarea id="field-{{ $name }}" name="fields[{{ $name }}]" rows="4" class="mt-2 w-full rounded-[9px] border border-[#DDE7E1] bg-white px-3.5 py-3 text-sm leading-6 text-[#21362D] placeholder:text-[#9AA8A1] focus:border-forest-500 focus:outline-none focus:ring-2 focus:ring-forest-500/10">{{ $value }}</textarea>
+                                            <textarea id="field-{{ $name }}" name="fields[{{ $name }}]" rows="4" @if (in_array($section, ['contact.reach', 'contact.location'], true)) data-live-text-input="{{ $name }}" @endif class="mt-2 w-full rounded-[9px] border border-[#DDE7E1] bg-white px-3.5 py-3 text-sm leading-6 text-[#21362D] placeholder:text-[#9AA8A1] focus:border-forest-500 focus:outline-none focus:ring-2 focus:ring-forest-500/10">{{ $value }}</textarea>
                                         @elseif ($type === 'image')
                                             <div class="mt-2 flex flex-col gap-4 sm:flex-row sm:items-center">
                                                 <div class="h-28 w-full shrink-0 overflow-hidden rounded-[9px] border border-[#E1E8E3] bg-[#F5F8F6] sm:w-44">
                                                     @if (! empty($data[$name]))
-                                                        <img src="{{ asset($data[$name]) }}" alt="" class="h-full w-full object-cover">
+                                                        <img src="{{ asset($data[$name]) }}" alt="" class="h-full w-full object-cover" data-live-image-preview="{{ $name }}">
                                                     @endif
                                                 </div>
                                                 <div class="min-w-0 flex-1">
-                                                    <input type="file" id="field-{{ $name }}" name="images[{{ $name }}]" accept="image/jpeg,image/png,image/webp" class="block w-full text-xs text-[#7B8A83] file:mr-3 file:rounded-[7px] file:border-0 file:bg-forest-50 file:px-3 file:py-2 file:text-[11px] file:font-bold file:text-forest-700 hover:file:bg-forest-100">
+                                                    <input type="file" id="field-{{ $name }}" name="images[{{ $name }}]" accept="image/jpeg,image/png,image/webp" data-live-image-input="{{ $name }}" class="block w-full text-xs text-[#7B8A83] file:mr-3 file:rounded-[7px] file:border-0 file:bg-forest-50 file:px-3 file:py-2 file:text-[11px] file:font-bold file:text-forest-700 hover:file:bg-forest-100">
                                                     <p class="mt-2 text-[10px] leading-4 text-[#8C9B94]">{{ __('Kosongkan jika tidak ingin mengganti gambar. Format JPG, PNG, atau WebP. Maksimal 4 MB.') }}</p>
                                                 </div>
                                             </div>
@@ -187,7 +204,7 @@
                                                 @endforeach
                                             </select>
                                         @else
-                                            <input type="text" id="field-{{ $name }}" name="fields[{{ $name }}]" value="{{ $value }}" class="mt-2 h-11 w-full rounded-[9px] border border-[#DDE7E1] bg-white px-3.5 text-sm text-[#21362D] placeholder:text-[#9AA8A1] focus:border-forest-500 focus:outline-none focus:ring-2 focus:ring-forest-500/10">
+                                            <input type="text" id="field-{{ $name }}" name="fields[{{ $name }}]" value="{{ $value }}" @if (in_array($section, ['contact.reach', 'contact.location'], true)) data-live-text-input="{{ $name }}" @endif class="mt-2 h-11 w-full rounded-[9px] border border-[#DDE7E1] bg-white px-3.5 text-sm text-[#21362D] placeholder:text-[#9AA8A1] focus:border-forest-500 focus:outline-none focus:ring-2 focus:ring-forest-500/10">
                                         @endif
 
                                         @if (! empty($field['help']))
@@ -213,7 +230,7 @@
                             :status="$data['status'] ?? 'published'"
                             status-field="fields[status]"
                             :cancel-url="route('admin.dashboard')"
-                            :preview-url="url('/')"
+                            :preview-url="$pagePreviewUrl"
                         />
                     @else
                         <div class="flex flex-wrap items-center justify-end gap-3 border-t border-[#EEF3F0] pt-5">
@@ -230,6 +247,77 @@
             </div>
 
             <aside class="space-y-4">
+                @if (in_array($section, ['contact.reach', 'contact.location'], true))
+                    <div class="rounded-[11px] border border-[#E1E8E3] bg-white p-5 shadow-[0_2px_10px_-6px_rgba(11,51,39,0.15)]">
+                        <div class="flex items-center justify-between gap-3">
+                            <div>
+                                <h2 class="text-[13px] font-extrabold text-forest-950">{{ __('Pratinjau Langsung') }}</h2>
+                                <p class="mt-1 text-[10px] text-[#8C9B94]">{{ __('Berubah saat Anda mengedit') }}</p>
+                            </div>
+                            <span class="inline-flex items-center gap-1.5 text-[10px] font-semibold text-forest-600"><span class="h-1.5 w-1.5 rounded-full bg-forest-500"></span>{{ __('Live Preview') }}</span>
+                        </div>
+
+                        @if ($section === 'contact.reach')
+                            <div class="mt-4 overflow-hidden rounded-[9px] border border-[#E1E8E3] bg-white">
+                                <div class="bg-[#F8FAF9] p-4">
+                                    <p class="text-[9px] font-bold uppercase tracking-[0.12em] text-[#087A98]" data-live-text-preview="eyebrow">{{ $data['eyebrow'] ?? '' }}</p>
+                                    <p class="mt-2 font-serif text-lg leading-tight text-[#101820]" data-live-text-preview="title">{{ $data['title'] ?? '' }}</p>
+                                    <p class="mt-2 text-[10px] leading-4 text-[#77848A]" data-live-text-preview="description">{{ $data['description'] ?? '' }}</p>
+                                </div>
+                                <div class="grid gap-3 p-4">
+                                    <div class="rounded-[8px] border border-[#E8EEEB] p-3">
+                                        <p class="text-[9px] font-bold uppercase tracking-wide text-[#55717B]" data-live-text-preview="info_eyebrow">{{ $data['info_eyebrow'] ?? '' }}</p>
+                                        <p class="mt-1 font-serif text-sm font-semibold text-[#101820]" data-live-text-preview="info_title">{{ $data['info_title'] ?? '' }}</p>
+                                        <div class="mt-2 divide-y divide-[#E1E8E3] text-[10px] text-[#52646B]">
+                                            @foreach ([['address_title', 'address'], ['email_title', 'email_label'], ['phone_title', 'phone_label'], ['whatsapp_title', 'whatsapp_label']] as [$labelKey, $valueKey])
+                                                <div class="py-2"><span class="font-semibold" data-live-text-preview="{{ $labelKey }}">{{ $data[$labelKey] ?? '' }}</span><br><span class="whitespace-pre-line" data-live-text-preview="{{ $valueKey }}">{{ $data[$valueKey] ?? '' }}</span></div>
+                                            @endforeach
+                                        </div>
+                                    </div>
+                                    <div class="rounded-[8px] border border-[#E8EEEB] bg-[#F4F8F9] p-3">
+                                        <p class="text-[9px] font-bold text-[#55717B]" data-live-text-preview="form_eyebrow">{{ $data['form_eyebrow'] ?? '' }}</p>
+                                        <p class="mt-1 font-serif text-sm font-semibold text-[#101820]" data-live-text-preview="form_title">{{ $data['form_title'] ?? '' }}</p>
+                                        <p class="mt-1 text-[10px] leading-4 text-[#52646B]" data-live-text-preview="form_description">{{ $data['form_description'] ?? '' }}</p>
+                                        <div class="mt-3 grid grid-cols-2 gap-1.5"><span class="h-6 rounded border border-[#DDE4E6] bg-white"></span><span class="h-6 rounded border border-[#DDE4E6] bg-white"></span><span class="col-span-2 h-6 rounded border border-[#DDE4E6] bg-white"></span><span class="col-span-2 h-10 rounded border border-[#DDE4E6] bg-white"></span></div>
+                                        <p class="mt-2 text-[8px] text-[#7C898D]" data-live-text-preview="form_note">{{ $data['form_note'] ?? '' }}</p>
+                                        <span class="mt-2 inline-flex rounded bg-[#00728A] px-2.5 py-1.5 text-[9px] font-semibold text-white" data-live-text-preview="form_submit_label">{{ $data['form_submit_label'] ?? '' }}</span>
+                                    </div>
+                                </div>
+                            </div>
+                        @else
+                            @php
+                                $previewMapUrl = 'https://maps.google.com/maps?q='.urlencode(($data['latitude'] ?? '-6.1528').','.($data['longitude'] ?? '106.7068')).'&z=16&output=embed';
+                            @endphp
+                            <div class="mt-4 overflow-hidden rounded-[9px] border border-[#E1E8E3] bg-[#F7F9FA]">
+                                <div class="p-4">
+                                    <p class="text-[9px] font-bold uppercase tracking-wide text-[#55717B]" data-live-text-preview="eyebrow">{{ $data['eyebrow'] ?? '' }}</p>
+                                    <p class="mt-1 font-serif text-lg leading-tight text-[#101820]" data-live-text-preview="title">{{ $data['title'] ?? '' }}</p>
+                                    <p class="mt-2 text-[10px] leading-4 text-[#52646B]" data-live-text-preview="description">{{ $data['description'] ?? '' }}</p>
+                                </div>
+                                <iframe src="{{ $previewMapUrl }}" title="{{ __('Pratinjau peta lokasi kantor') }}" class="block h-40 w-full border-0" loading="lazy" data-live-map-preview></iframe>
+                            </div>
+                        @endif
+                    </div>
+                @endif
+
+                @if ($section === 'contact.page')
+                    <div class="rounded-[11px] border border-[#E1E8E3] bg-white p-5 shadow-[0_2px_10px_-6px_rgba(11,51,39,0.15)]">
+                        <div class="flex items-center justify-between gap-3">
+                            <h2 class="text-[13px] font-extrabold text-forest-950">{{ __('Pratinjau Langsung Banner') }}</h2>
+                            <span class="inline-flex items-center gap-1.5 text-[10px] font-semibold text-forest-600"><span class="h-1.5 w-1.5 rounded-full bg-forest-500"></span>{{ __('Live Preview') }}</span>
+                        </div>
+                        <div class="relative mt-4 flex min-h-[150px] items-center overflow-hidden rounded-[9px] bg-[#073442] p-5 text-white">
+                            <img src="{{ asset($data['banner_image'] ?? 'images/hero-building.jpg') }}" alt="" class="absolute inset-0 h-full w-full object-cover" data-live-image-preview="banner_image">
+                            <div class="absolute inset-0 bg-gradient-to-r from-[#073442]/95 via-[#073442]/75 to-[#073442]/10"></div>
+                            <div class="relative">
+                                <p class="text-[9px] text-[#A9D9E0]">{{ __('Beranda') }} // {{ __('Kontak') }}</p>
+                                <p class="mt-2 font-serif text-2xl">{{ __('Kontak Kami') }}</p>
+                            </div>
+                        </div>
+                        <p class="mt-3 text-[10px] leading-4 text-[#8C9B94]">{{ __('Pilih gambar di formulir untuk melihat pratinjau banner sebelum menyimpan.') }}</p>
+                    </div>
+                @endif
+
                 <div class="rounded-[11px] border border-[#E1E8E3] bg-white p-5 shadow-[0_2px_10px_-6px_rgba(11,51,39,0.15)]">
                     <span class="grid h-10 w-10 place-items-center rounded-[9px] bg-forest-50 text-forest-700">
                         <x-icon :name="$config['icon']" class="h-5 w-5" />
@@ -248,7 +336,7 @@
                         </div>
                     </dl>
 
-                    <a href="{{ url('/') }}" target="_blank" rel="noopener noreferrer" class="mt-4 inline-flex items-center gap-2 text-[11px] font-bold text-forest-700 transition hover:text-forest-900">
+                    <a href="{{ $pagePreviewUrl }}" target="_blank" rel="noopener noreferrer" class="mt-4 inline-flex items-center gap-2 text-[11px] font-bold text-forest-700 transition hover:text-forest-900">
                         {{ __('Lihat Halaman') }}
                         <x-icon name="arrow-up-right" class="h-3.5 w-3.5" />
                     </a>
@@ -266,4 +354,26 @@
         </form>
         @endif
     </div>
+
+    @if (in_array($section, ['contact.reach', 'contact.location'], true))
+        <script>
+            document.querySelectorAll('[data-live-text-input]').forEach((input) => {
+                input.addEventListener('input', () => {
+                    document.querySelectorAll(`[data-live-text-preview="${input.dataset.liveTextInput}"]`).forEach((preview) => {
+                        preview.textContent = input.value;
+                    });
+
+                    if (['latitude', 'longitude'].includes(input.dataset.liveTextInput)) {
+                        const latitude = document.querySelector('[name="fields[latitude]"]')?.value || '-6.1528';
+                        const longitude = document.querySelector('[name="fields[longitude]"]')?.value || '106.7068';
+                        const map = document.querySelector('[data-live-map-preview]');
+
+                        if (map) {
+                            map.src = `https://maps.google.com/maps?q=${encodeURIComponent(`${latitude},${longitude}`)}&z=16&output=embed`;
+                        }
+                    }
+                });
+            });
+        </script>
+    @endif
 @endsection

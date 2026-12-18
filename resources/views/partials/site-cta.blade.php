@@ -8,6 +8,10 @@
             return '#';
         }
 
+        if ($url === '#kontak') {
+            return route('contact');
+        }
+
         if (preg_match('/^(https?:\/\/|#|mailto:|tel:)/', $url)) {
             return $url;
         }

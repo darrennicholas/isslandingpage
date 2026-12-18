@@ -870,15 +870,9 @@ class AdminContentTest extends TestCase
                 'item' => [
                     'label' => 'Judul Kartu Baru',
                     'description' => 'Deskripsi kartu baru.',
+                    'image_alt' => 'Alt Kartu Baru',
                     'url' => '#catalog',
                     'status' => 'published',
-                ],
-                'fields' => [
-                    'status' => 'published',
-                    'eyebrow' => 'Bundling Paket',
-                    'title' => 'Satu Paket untuk Beragam Kebutuhan Kesehatan',
-                    'description' => 'Deskripsi section bundling.',
-                    'link_label' => 'View product profile',
                 ],
             ])
             ->assertRedirect('/admin/konten/products.bundles');
@@ -886,6 +880,7 @@ class AdminContentTest extends TestCase
         $item = collect(CmsSection::bundleItems(CmsSection::content('products.bundles')))->firstWhere('id', 1);
 
         $this->assertSame('Judul Kartu Baru', $item['label']);
+        $this->assertSame('Alt Kartu Baru', $item['image_alt']);
         $this->assertSame('Ringkasan Tetap', $item['overview_title']);
         $this->assertSame('MK-HD2 | Spesifikasi tetap', $item['features']);
     }

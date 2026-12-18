@@ -116,7 +116,13 @@
                             <p class="mt-3 text-xs leading-6 text-[#5B6B70]">
                                 {{ __($bundle['description'] ?? '') }}
                             </p>
-                            <a href="{{ route('bundle.show', $bundle['id']) }}" class="mt-auto inline-flex items-center justify-between gap-3 pt-6 text-[11px] font-bold text-[#0A303E]">
+                            @php
+                                $bundleUrlValue = trim((string) ($bundle['url'] ?? ''));
+                                $bundleUrl = ($bundleUrlValue === '' || $bundleUrlValue === '#catalog')
+                                    ? route('bundle.show', $bundle['id'])
+                                    : (preg_match('/^(https?:\/\/|#)/', $bundleUrlValue) ? $bundleUrlValue : url($bundleUrlValue));
+                            @endphp
+                            <a href="{{ $bundleUrl }}" class="mt-auto inline-flex items-center justify-between gap-3 pt-6 text-[11px] font-bold text-[#0A303E]">
                                 {{ __($productsBundles['link_label'] ?? 'View product profile') }}
                                 <x-icon name="arrow-up-right" class="h-3.5 w-3.5" />
                             </a>

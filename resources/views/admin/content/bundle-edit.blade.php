@@ -28,6 +28,41 @@
                 @method('PUT')
             @endunless
 
+            @unless ($isCreating)
+                <section class="rounded-[11px] border border-[#E1E8E3] bg-white p-5 shadow-[0_2px_10px_-6px_rgba(11,51,39,0.15)] sm:p-6">
+                    <h2 class="text-[15px] font-extrabold text-forest-950">{{ __('Tampilan Header Section Bundling') }}</h2>
+                    <p class="mt-1 text-[11px] leading-5 text-[#7B8A83]">{{ __('Teks eyebrow, judul, deskripsi, dan label tautan kartu yang tampil di atas daftar bundling landing page.') }}</p>
+
+                    <div class="mt-5 grid gap-4 sm:grid-cols-2">
+                        <div>
+                            <label for="field-eyebrow" class="block text-[11px] font-bold text-[#21362D]">{{ __('Teks Kecil di Atas Judul') }}</label>
+                            <input id="field-eyebrow" type="text" name="fields[eyebrow]" value="{{ old('fields.eyebrow', $data['eyebrow'] ?? '') }}" class="mt-1.5 h-10 w-full rounded-[7px] border border-[#DDE7E1] bg-white px-3 text-sm text-[#21362D] focus:border-forest-500 focus:outline-none focus:ring-2 focus:ring-forest-500/10">
+                        </div>
+                        <div>
+                            <label for="field-title" class="block text-[11px] font-bold text-[#21362D]">{{ __('Judul Section Bundling') }} <span class="text-red-500">*</span></label>
+                            <input id="field-title" type="text" name="fields[title]" value="{{ old('fields.title', $data['title'] ?? '') }}" class="mt-1.5 h-10 w-full rounded-[7px] border border-[#DDE7E1] bg-white px-3 text-sm text-[#21362D] focus:border-forest-500 focus:outline-none focus:ring-2 focus:ring-forest-500/10">
+                            @error('fields.title')<p class="mt-1.5 text-[10px] font-semibold text-red-600">{{ $message }}</p>@enderror
+                        </div>
+                        <div class="sm:col-span-2">
+                            <label for="field-description" class="block text-[11px] font-bold text-[#21362D]">{{ __('Deskripsi Section Bundling') }}</label>
+                            <textarea id="field-description" name="fields[description]" rows="3" class="mt-1.5 w-full rounded-[7px] border border-[#DDE7E1] bg-white px-3 py-2.5 text-sm leading-6 text-[#21362D] focus:border-forest-500 focus:outline-none focus:ring-2 focus:ring-forest-500/10">{{ old('fields.description', $data['description'] ?? '') }}</textarea>
+                        </div>
+                        <div class="sm:col-span-2">
+                            <label for="field-link-label" class="block text-[11px] font-bold text-[#21362D]">{{ __('Label Tautan Kartu') }}</label>
+                            <input id="field-link-label" type="text" name="fields[link_label]" value="{{ old('fields.link_label', $data['link_label'] ?? '') }}" class="mt-1.5 h-10 w-full rounded-[7px] border border-[#DDE7E1] bg-white px-3 text-sm text-[#21362D] focus:border-forest-500 focus:outline-none focus:ring-2 focus:ring-forest-500/10">
+                        </div>
+                        <div>
+                            <label for="field-status" class="block text-[11px] font-bold text-[#21362D]">{{ __('Status Publikasi Section Bundling') }}</label>
+                            <select id="field-status" name="fields[status]" class="mt-1.5 h-10 w-full rounded-[7px] border border-[#DDE7E1] bg-white px-3 text-sm text-[#21362D] focus:border-forest-500 focus:outline-none focus:ring-2 focus:ring-forest-500/10">
+                                <option value="published" @selected(old('fields.status', $data['status'] ?? 'published') === 'published')>{{ __('Published') }}</option>
+                                <option value="draft" @selected(old('fields.status', $data['status'] ?? 'published') === 'draft')>{{ __('Draft') }}</option>
+                            </select>
+                            @error('fields.status')<p class="mt-1.5 text-[10px] font-semibold text-red-600">{{ $message }}</p>@enderror
+                        </div>
+                    </div>
+                </section>
+            @endunless
+
             <section class="rounded-[11px] border border-[#E1E8E3] bg-white p-5 shadow-[0_2px_10px_-6px_rgba(11,51,39,0.15)] sm:p-6">
                 <h2 class="text-[15px] font-extrabold text-forest-950">{{ __('Bundling Paket') }}</h2>
                 <p class="mt-1 text-[11px] leading-5 text-[#7B8A83]">{{ __('Atur gambar, judul, dan deskripsi bundling yang tampil di halaman Produk Kami.') }}</p>
@@ -48,7 +83,7 @@
                     <div>
                         <label for="item-url" class="block text-[12px] font-bold text-[#21362D]">{{ __('URL Tautan') }}</label>
                         <input id="item-url" type="text" name="item[url]" value="{{ old('item.url', $item['url'] ?? '') }}" class="mt-2 h-11 w-full rounded-[9px] border border-[#DDE7E1] bg-white px-3.5 text-sm text-[#21362D] focus:border-forest-500 focus:outline-none focus:ring-2 focus:ring-forest-500/10">
-                        <p class="mt-1.5 text-[10px] leading-4 text-[#8C9B94]">{{ __('Gunakan URL internal seperti /produk atau #catalog.') }}</p>
+                        <p class="mt-1.5 text-[10px] leading-4 text-[#8C9B94]">{{ __('URL tombol kartu di landing page. Kosongkan atau #catalog untuk memakai halaman detail bundling.') }}</p>
                     </div>
 
                     <div>

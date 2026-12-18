@@ -114,6 +114,12 @@ Route::get('/', function () {
     return view('home');
 })->name('home');
 
+Route::get('/kontak', function () {
+    $contactPage = CmsSection::content('contact.page');
+
+    return view('contact', compact('contactPage'));
+})->name('contact');
+
 Route::get('/tentang-kami', function () {
     return view('about');
 })->name('about');

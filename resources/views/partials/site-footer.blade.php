@@ -1,4 +1,4 @@
-<footer id="kontak" class="relative overflow-hidden bg-[#0A303E] text-white">
+<footer id="site-footer" class="relative overflow-hidden bg-[#0A303E] text-white">
     @php
         $contactInfo = \App\Models\CmsSection::content('contact.info');
         $contactSocial = \App\Models\CmsSection::content('contact.social');

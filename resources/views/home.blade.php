@@ -318,6 +318,6 @@
         </section>
     @endif
 
-    {{-- CTA --}}
-    @include('partials.site-cta')
+    {{-- Kontak --}}
+    @include('partials.site-contact')
 @endsection

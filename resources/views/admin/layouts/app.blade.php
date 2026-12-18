@@ -344,6 +344,78 @@
             });
         });
 
+        const liveImageUrls = new WeakMap();
+        const findUploadPreview = (input) => {
+            const form = input.closest('form');
+            let branch = input;
+
+            while (branch.parentElement && branch.parentElement !== form) {
+                const parent = branch.parentElement;
+                const preview = [...parent.children].find((sibling) => sibling !== branch
+                    && (sibling.matches('img, [data-image-preview]') || sibling.querySelector('img, [data-image-preview], svg')));
+
+                if (preview) {
+                    const image = preview.matches('img') ? preview : preview.querySelector('img, [data-image-preview]');
+
+                    if (image) {
+                        return image;
+                    }
+
+                    const icon = preview.querySelector('svg');
+                    const placeholder = icon?.parentElement;
+
+                    if (placeholder) {
+                        const image = document.createElement('img');
+                        image.alt = '';
+                        image.className = 'h-full w-full object-cover';
+                        placeholder.replaceChildren(image);
+
+                        return image;
+                    }
+                }
+
+                branch = parent;
+            }
+
+            return null;
+        };
+
+        document.addEventListener('change', (event) => {
+            const input = event.target;
+
+            if (!(input instanceof HTMLInputElement) || input.type !== 'file' || input.multiple) {
+                return;
+            }
+
+            const file = input.files?.[0];
+
+            if (!file?.type.startsWith('image/')) {
+                return;
+            }
+
+            const previousUrl = liveImageUrls.get(input);
+
+            if (previousUrl) {
+                URL.revokeObjectURL(previousUrl);
+            }
+
+            const previewUrl = URL.createObjectURL(file);
+            liveImageUrls.set(input, previewUrl);
+            const preview = findUploadPreview(input);
+
+            if (preview) {
+                preview.src = previewUrl;
+            }
+
+            const previewKey = input.dataset.liveImageInput;
+
+            if (previewKey) {
+                document.querySelectorAll(`[data-live-image-preview="${previewKey}"]`).forEach((image) => {
+                    image.src = previewUrl;
+                });
+            }
+        });
+
         const adminUser = document.querySelector('[data-admin-user]');
         const adminUserToggle = document.querySelector('[data-admin-user-toggle]');
         const adminUserPanel = document.querySelector('[data-admin-user-panel]');

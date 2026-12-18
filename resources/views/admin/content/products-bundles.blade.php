@@ -5,7 +5,6 @@
 @section('content')
     @php
         $bundleItems = \App\Models\CmsSection::bundleItems($data);
-        $sectionStatus = $data['status'] ?? 'published';
     @endphp
 
     <div class="mx-auto w-full max-w-[1200px]">
@@ -108,51 +107,5 @@
                 </table>
             </div>
         </section>
-
-        <form method="POST" action="{{ route('admin.content.update', ['section' => $section]) }}" class="mt-4">
-            @csrf
-            @method('PUT')
-
-            <details class="group rounded-[11px] border border-[#E1E8E3] bg-white shadow-[0_2px_10px_-6px_rgba(11,51,39,0.15)]">
-                <summary class="flex cursor-pointer list-none items-center gap-3 px-5 py-4 marker:hidden focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-forest-500">
-                    <span class="grid h-9 w-9 shrink-0 place-items-center rounded-[9px] bg-forest-50 text-forest-700"><x-icon name="package" class="h-4 w-4" /></span>
-                    <span class="min-w-0 flex-1">
-                        <span class="block text-xs font-bold text-forest-950">{{ __('Pengaturan Section Bundling') }}</span>
-                        <span class="mt-0.5 block text-[11px] text-[#7B8A83]">{{ __('Judul, deskripsi, dan label tautan kartu bundling.') }}</span>
-                    </span>
-                    <x-icon name="chevron-down" class="h-4 w-4 text-[#8C9B94] transition-transform group-open:rotate-180" />
-                </summary>
-                <div class="border-t border-[#EEF3F0] px-5 py-5">
-                    <div class="grid gap-4 sm:grid-cols-2">
-                        <div>
-                            <label for="field-eyebrow" class="block text-[11px] font-bold text-[#21362D]">{{ __('Teks kecil di atas judul') }}</label>
-                            <input id="field-eyebrow" type="text" name="fields[eyebrow]" value="{{ old('fields.eyebrow', $data['eyebrow'] ?? '') }}" class="mt-1.5 h-10 w-full rounded-[7px] border border-[#DDE7E1] bg-white px-3 text-sm text-[#21362D] focus:border-forest-500 focus:outline-none focus:ring-2 focus:ring-forest-500/10">
-                        </div>
-                        <div>
-                            <label for="field-title" class="block text-[11px] font-bold text-[#21362D]">{{ __('Judul Bundling') }} <span class="text-red-500">*</span></label>
-                            <input id="field-title" type="text" name="fields[title]" value="{{ old('fields.title', $data['title'] ?? '') }}" class="mt-1.5 h-10 w-full rounded-[7px] border border-[#DDE7E1] bg-white px-3 text-sm text-[#21362D] focus:border-forest-500 focus:outline-none focus:ring-2 focus:ring-forest-500/10">
-                            @error('fields.title')<p class="mt-1.5 text-[10px] font-semibold text-red-600">{{ $message }}</p>@enderror
-                        </div>
-                        <div class="sm:col-span-2">
-                            <label for="field-description" class="block text-[11px] font-bold text-[#21362D]">{{ __('Deskripsi Bundling') }}</label>
-                            <textarea id="field-description" name="fields[description]" rows="3" class="mt-1.5 w-full rounded-[7px] border border-[#DDE7E1] bg-white px-3 py-2.5 text-sm leading-6 text-[#21362D] focus:border-forest-500 focus:outline-none focus:ring-2 focus:ring-forest-500/10">{{ old('fields.description', $data['description'] ?? '') }}</textarea>
-                        </div>
-                        <div class="sm:col-span-2">
-                            <label for="field-link-label" class="block text-[11px] font-bold text-[#21362D]">{{ __('Label Tautan Kartu') }}</label>
-                            <input id="field-link-label" type="text" name="fields[link_label]" value="{{ old('fields.link_label', $data['link_label'] ?? '') }}" class="mt-1.5 h-10 w-full rounded-[7px] border border-[#DDE7E1] bg-white px-3 text-sm text-[#21362D] focus:border-forest-500 focus:outline-none focus:ring-2 focus:ring-forest-500/10">
-                        </div>
-                    </div>
-
-                    <div class="mt-6">
-                        <x-cms-status-actions
-                            :status="$sectionStatus"
-                            status-field="fields[status]"
-                            :cancel-url="route('admin.dashboard')"
-                            :preview-url="url('/produk')"
-                        />
-                    </div>
-                </div>
-            </details>
-        </form>
     </div>
 @endsection
