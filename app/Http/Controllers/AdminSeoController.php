@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\CmsSection;
+use App\Rules\SafeUrl;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -35,7 +36,7 @@ class AdminSeoController extends Controller
             'page' => ['required', 'string', Rule::in(array_column($items, 'page'))],
             'meta_title' => ['nullable', 'string', 'max:70'],
             'meta_description' => ['nullable', 'string', 'max:200'],
-            'canonical_url' => ['nullable', 'string', 'max:255'],
+            'canonical_url' => ['nullable', 'string', 'max:255', new SafeUrl],
             'robots_index' => ['nullable', 'in:0,1'],
         ], [], [
             'meta_title' => 'Judul meta',

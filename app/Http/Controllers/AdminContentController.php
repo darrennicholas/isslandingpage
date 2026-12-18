@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\CmsSection;
+use App\Rules\SafeUrl;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
@@ -236,7 +237,7 @@ class AdminContentController extends Controller
         ];
 
         foreach ($config['fields'] as $field) {
-            $rules["fields.{$field['name']}"] = $field['rules'] ?? ['nullable', 'string'];
+            $rules["fields.{$field['name']}"] = $this->fieldRules($field);
             $attributes["fields.{$field['name']}"] = $field['label'];
         }
 
@@ -431,7 +432,7 @@ class AdminContentController extends Controller
             'item.tag' => ['nullable', 'string', 'max:60'],
             'item.category' => ['nullable', 'string', 'max:60'],
             'item.date' => ['nullable', 'string', 'max:60'],
-            'item.url' => ['nullable', 'string', 'max:255'],
+            'item.url' => ['nullable', 'string', 'max:255', new SafeUrl],
             'item.status' => ['required', Rule::in(['published', 'draft'])],
             'item_image' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:4096'],
         ];
@@ -446,7 +447,7 @@ class AdminContentController extends Controller
         ];
 
         foreach ($config['fields'] as $field) {
-            $rules["fields.{$field['name']}"] = $field['rules'] ?? ['nullable', 'string'];
+            $rules["fields.{$field['name']}"] = $this->fieldRules($field);
             $attributes["fields.{$field['name']}"] = $field['label'];
         }
 
@@ -663,7 +664,7 @@ class AdminContentController extends Controller
         ];
 
         foreach ($config['fields'] as $field) {
-            $rules["fields.{$field['name']}"] = $field['rules'] ?? ['nullable', 'string'];
+            $rules["fields.{$field['name']}"] = $this->fieldRules($field);
             $attributes["fields.{$field['name']}"] = $field['label'];
         }
 
@@ -950,7 +951,7 @@ class AdminContentController extends Controller
             'item.slug' => ['required', 'string', Rule::in(array_keys($this->comparisonProducts()))],
             'item.name' => ['required', 'string', 'max:120'],
             'item.description' => ['nullable', 'string', 'max:1000'],
-            'item.url' => ['nullable', 'string', 'max:255'],
+            'item.url' => ['nullable', 'string', 'max:255', new SafeUrl],
             'item.status' => ['required', Rule::in(['published', 'draft'])],
             'item.features' => ['nullable', 'array'],
             'item.features.*.title' => ['nullable', 'string', 'max:120'],
@@ -1046,6 +1047,32 @@ class AdminContentController extends Controller
     }
 
     /**
+     * Add config keys that should no longer fall back to static config content.
+     *
+     * @param  array<string, mixed>  $data
+     * @param  list<string>  $candidates
+     * @param  list<string>  $configuredSlugs
+     */
+    private function addHiddenConfigSlugs(array &$data, array $candidates, array $configuredSlugs): void
+    {
+        $hidden = collect($data['hidden_config_slugs'] ?? [])
+            ->map(fn ($slug): string => (string) $slug)
+            ->all();
+
+        foreach ($candidates as $candidate) {
+            $candidate = trim((string) $candidate);
+
+            if ($candidate !== '' && in_array($candidate, $configuredSlugs, true) && ! in_array($candidate, $hidden, true)) {
+                $hidden[] = $candidate;
+            }
+        }
+
+        if ($hidden !== []) {
+            $data['hidden_config_slugs'] = array_values($hidden);
+        }
+    }
+
+    /**
      * Get products available for the comparison dropdown.
      *
      * @return array<string, array<string, mixed>>
@@ -1055,6 +1082,7 @@ class AdminContentController extends Controller
         $catalogData = $this->content('products.catalog');
         $catalogItems = CmsSection::catalogProducts($catalogData);
         $claimedConfigSlugs = collect($catalogItems)->pluck('config_slug')->filter()->map(fn ($value): string => (string) $value)->all();
+        $hiddenConfigSlugs = collect($catalogData['hidden_config_slugs'] ?? [])->map(fn ($value): string => (string) $value)->all();
         $catalog = collect($catalogItems)
             ->mapWithKeys(fn (array $product): array => [
                 $product['slug'] => [
@@ -1065,7 +1093,8 @@ class AdminContentController extends Controller
             ]);
 
         $configured = collect(config('products.details', []))
-            ->reject(fn (array $product, string $slug): bool => in_array((string) $slug, $claimedConfigSlugs, true))
+            ->reject(fn (array $product, string $slug): bool => in_array((string) $slug, $claimedConfigSlugs, true)
+                || in_array((string) $slug, $hiddenConfigSlugs, true))
             ->map(fn (array $product): array => [
                 'name' => $product['name'] ?? '',
                 'category' => $product['category'] ?? '',
@@ -1221,20 +1250,15 @@ class AdminContentController extends Controller
      */
     private function migratePublicationSlug(string $oldSlug, string $newSlug): void
     {
-        $highlightsSection = 'news.highlights';
-        $highlightsData = $this->content($highlightsSection);
-        $changed = false;
-
-        foreach (['highlight_1_slug', 'highlight_2_slug'] as $key) {
-            if (($highlightsData[$key] ?? null) === $oldSlug) {
-                $highlightsData[$key] = $newSlug;
-                $changed = true;
+        $this->updateSectionForAllLocales('news.highlights', function (array $highlightsData) use ($oldSlug, $newSlug): array {
+            foreach (['highlight_1_slug', 'highlight_2_slug'] as $key) {
+                if (($highlightsData[$key] ?? null) === $oldSlug) {
+                    $highlightsData[$key] = $newSlug;
+                }
             }
-        }
 
-        if ($changed) {
-            $this->saveSection($highlightsSection, $highlightsData);
-        }
+            return $highlightsData;
+        });
     }
 
     /**
@@ -1255,6 +1279,7 @@ class AdminContentController extends Controller
         }
 
         $data['items'] = array_values(array_filter($items, fn (array $row): bool => $row['id'] !== $item));
+        $this->addHiddenConfigSlugs($data, [$current['slug'] ?? '', $current['config_slug'] ?? ''], array_keys(config('news.details', [])));
 
         $this->saveSection($section, $data);
 
@@ -1516,7 +1541,7 @@ class AdminContentController extends Controller
             'item.badge' => ['nullable', 'string', 'max:80'],
             'item.eyebrow' => ['nullable', 'string', 'max:80'],
             'item.description' => ['nullable', 'string', 'max:500'],
-            'item.url' => ['nullable', 'string', 'max:255'],
+            'item.url' => ['nullable', 'string', 'max:255', new SafeUrl],
             'item.status' => ['required', Rule::in(['published', 'draft'])],
             'item_image' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:4096'],
         ], [], [
@@ -1619,6 +1644,7 @@ class AdminContentController extends Controller
         $item = $this->productData($request);
         $item['image'] = $this->bundleImage($request, null, 'item_image') ?? '';
         $items[] = ['id' => $id] + $item;
+        $this->normalizeProductConfigSlugs($items, $id);
         $data['items'] = $items;
         $this->saveSection($section, $data);
         $this->saveProductDetailFromRequest($request, $item['slug'], $item['status']);
@@ -1685,13 +1711,17 @@ class AdminContentController extends Controller
             $product['config_slug'] = $oldConfigSlug;
         }
 
-        $items[$index] = ['id' => $item] + $product + $items[$index];
-        $items[$index]['slug'] = $product['slug'];
+        $updated = ['id' => $item] + $product + $items[$index];
+        $updated['slug'] = $product['slug'];
 
         if (isset($product['config_slug'])) {
-            $items[$index]['config_slug'] = $product['config_slug'];
+            $updated['config_slug'] = $product['config_slug'];
+        } else {
+            unset($updated['config_slug']);
         }
 
+        $items[$index] = $updated;
+        $this->normalizeProductConfigSlugs($items, $item);
         $data['items'] = $items;
 
         if ($oldSlug !== '' && $oldSlug !== $product['slug']) {
@@ -1705,58 +1735,155 @@ class AdminContentController extends Controller
     }
 
     /**
+     * Keep config_slug claims unique and release stale claims when a slug is reused.
+     *
+     * @param  list<array<string, mixed>>  $items
+     */
+    private function normalizeProductConfigSlugs(array &$items, int $currentId): void
+    {
+        $slugOwners = [];
+
+        foreach ($items as $product) {
+            $slug = trim((string) ($product['slug'] ?? ''));
+
+            if ($slug !== '') {
+                $slugOwners[$slug] = (int) ($product['id'] ?? 0);
+            }
+        }
+
+        foreach ($items as &$product) {
+            if (! isset($product['config_slug'])) {
+                continue;
+            }
+
+            $configSlug = trim((string) $product['config_slug']);
+            $slug = trim((string) ($product['slug'] ?? ''));
+            $productId = (int) ($product['id'] ?? 0);
+
+            if ($configSlug === '') {
+                unset($product['config_slug']);
+
+                continue;
+            }
+
+            if ($configSlug !== $slug && isset($slugOwners[$configSlug]) && $slugOwners[$configSlug] !== $productId) {
+                unset($product['config_slug']);
+
+                continue;
+            }
+
+            $product['config_slug'] = $configSlug;
+        }
+        unset($product);
+
+        $seen = [];
+        $order = array_keys($items);
+        usort($order, function (int $left, int $right) use ($items, $currentId): int {
+            $leftPriority = (int) ($items[$left]['id'] ?? 0) === $currentId ? 0 : 1;
+            $rightPriority = (int) ($items[$right]['id'] ?? 0) === $currentId ? 0 : 1;
+
+            return $leftPriority <=> $rightPriority ?: $left <=> $right;
+        });
+
+        foreach ($order as $index) {
+            if (! isset($items[$index]['config_slug'])) {
+                continue;
+            }
+
+            $configSlug = (string) $items[$index]['config_slug'];
+
+            if (isset($seen[$configSlug])) {
+                unset($items[$index]['config_slug']);
+
+                continue;
+            }
+
+            $seen[$configSlug] = true;
+        }
+    }
+
+    /**
      * Migrate related CMS references when a product slug changes.
      */
     private function migrateProductSlug(string $oldSlug, string $newSlug): void
     {
-        $detailSection = 'products.detail';
-        $detailData = $this->content($detailSection);
-        $products = is_array($detailData['products'] ?? null) ? array_values($detailData['products']) : [];
-        $detailChanged = false;
+        $this->updateSectionForAllLocales('products.detail', function (array $detailData) use ($oldSlug, $newSlug): array {
+            $products = is_array($detailData['products'] ?? null) ? array_values($detailData['products']) : [];
+            $changed = false;
 
-        foreach ($products as &$override) {
-            if (! is_array($override)) {
-                continue;
-            }
+            foreach ($products as &$override) {
+                if (! is_array($override)) {
+                    continue;
+                }
 
-            if (($override['slug'] ?? null) === $oldSlug) {
-                $override['slug'] = $newSlug;
-                $detailChanged = true;
-            }
+                if (($override['slug'] ?? null) === $oldSlug) {
+                    $override['slug'] = $newSlug;
+                    $changed = true;
+                }
 
-            if (is_string($override['related_products'] ?? null)) {
-                $updated = $this->replaceSlugReference($override['related_products'], $oldSlug, $newSlug);
+                if (is_string($override['related_products'] ?? null)) {
+                    $updated = $this->replaceSlugReference($override['related_products'], $oldSlug, $newSlug);
 
-                if ($updated !== $override['related_products']) {
-                    $override['related_products'] = $updated;
-                    $detailChanged = true;
+                    if ($updated !== $override['related_products']) {
+                        $override['related_products'] = $updated;
+                        $changed = true;
+                    }
                 }
             }
-        }
-        unset($override);
+            unset($override);
 
-        if ($detailChanged) {
-            $detailData['products'] = array_values($products);
-            $this->saveSection($detailSection, $detailData);
-        }
-
-        $comparisonSection = 'products.comparison';
-        $comparisonData = $this->content($comparisonSection);
-        $comparisonItems = CmsSection::comparisonItems($comparisonData);
-        $comparisonChanged = false;
-
-        foreach ($comparisonItems as &$comparisonItem) {
-            if (($comparisonItem['slug'] ?? null) === $oldSlug) {
-                $comparisonItem['slug'] = $newSlug;
-                $comparisonChanged = true;
+            if ($changed) {
+                $detailData['products'] = array_values($products);
             }
-        }
-        unset($comparisonItem);
 
-        if ($comparisonChanged) {
-            $comparisonData['items'] = $comparisonItems;
-            $this->saveSection($comparisonSection, $comparisonData);
+            return $detailData;
+        });
+
+        $this->updateSectionForAllLocales('products.comparison', function (array $comparisonData) use ($oldSlug, $newSlug): array {
+            $comparisonItems = CmsSection::comparisonItems($comparisonData);
+            $changed = false;
+
+            foreach ($comparisonItems as &$comparisonItem) {
+                if (($comparisonItem['slug'] ?? null) === $oldSlug) {
+                    $comparisonItem['slug'] = $newSlug;
+                    $changed = true;
+                }
+
+                $url = (string) ($comparisonItem['url'] ?? '');
+                $updatedUrl = $this->replaceProductSlugUrl($url, $oldSlug, $newSlug);
+
+                if ($updatedUrl !== $url) {
+                    $comparisonItem['url'] = $updatedUrl;
+                    $changed = true;
+                }
+            }
+            unset($comparisonItem);
+
+            if ($changed) {
+                $comparisonData['items'] = $comparisonItems;
+            }
+
+            return $comparisonData;
+        });
+    }
+
+    /**
+     * Replace a product detail URL that points at the renamed slug.
+     */
+    private function replaceProductSlugUrl(string $url, string $oldSlug, string $newSlug): string
+    {
+        $trimmed = trim($url);
+        $oldAbsolute = rtrim(url('/'), '/').'/produk/'.$oldSlug;
+
+        if ($trimmed === '/produk/'.$oldSlug) {
+            return '/produk/'.$newSlug;
         }
+
+        if ($trimmed === $oldAbsolute) {
+            return route('product.show', $newSlug);
+        }
+
+        return $url;
     }
 
     /**
@@ -1872,6 +1999,7 @@ class AdminContentController extends Controller
             Storage::disk('public')->delete(str_replace('storage/', '', $product['image']));
         }
         $data['items'] = array_values(array_filter($items, fn (array $row): bool => $row['id'] !== $item));
+        $this->addHiddenConfigSlugs($data, [$product['slug'] ?? '', $product['config_slug'] ?? ''], array_keys(config('products.details', [])));
         $this->saveSection($section, $data);
 
         return redirect()->route('admin.content.product.index')->with('status', __('Produk berhasil dihapus.'));
@@ -1938,7 +2066,7 @@ class AdminContentController extends Controller
         ];
 
         foreach ($config['fields'] as $field) {
-            $rules["fields.{$field['name']}"] = $field['rules'] ?? ['nullable', 'string'];
+            $rules["fields.{$field['name']}"] = $this->fieldRules($field);
         }
 
         $request->validate($rules);
@@ -2116,23 +2244,24 @@ class AdminContentController extends Controller
      */
     private function migrateCategorySlug(string $oldSlug, string $newSlug): void
     {
-        $catalogSection = 'products.catalog';
-        $catalogData = $this->content($catalogSection);
-        $catalogItems = CmsSection::catalogProducts($catalogData);
-        $changed = false;
+        $this->updateSectionForAllLocales('products.catalog', function (array $catalogData) use ($oldSlug, $newSlug): array {
+            $catalogItems = CmsSection::catalogProducts($catalogData);
+            $changed = false;
 
-        foreach ($catalogItems as &$product) {
-            if (($product['category'] ?? null) === $oldSlug) {
-                $product['category'] = $newSlug;
-                $changed = true;
+            foreach ($catalogItems as &$product) {
+                if (($product['category'] ?? null) === $oldSlug) {
+                    $product['category'] = $newSlug;
+                    $changed = true;
+                }
             }
-        }
-        unset($product);
+            unset($product);
 
-        if ($changed) {
-            $catalogData['items'] = $catalogItems;
-            $this->saveSection($catalogSection, $catalogData);
-        }
+            if ($changed) {
+                $catalogData['items'] = $catalogItems;
+            }
+
+            return $catalogData;
+        });
     }
 
     /**
@@ -2386,9 +2515,9 @@ class AdminContentController extends Controller
             'item.related_products' => ['nullable', 'string', 'max:255'],
             'item.product_image_label' => ['nullable', 'string', 'max:80'],
             'item.primary_button_label' => ['nullable', 'string', 'max:80'],
-            'item.primary_button_url' => ['nullable', 'string', 'max:255'],
+            'item.primary_button_url' => ['nullable', 'string', 'max:255', new SafeUrl],
             'item.secondary_button_label' => ['nullable', 'string', 'max:80'],
-            'item.secondary_button_url' => ['nullable', 'string', 'max:255'],
+            'item.secondary_button_url' => ['nullable', 'string', 'max:255', new SafeUrl],
             'item.overview_title' => ['nullable', 'string', 'max:160'],
             'item.overview_text' => ['nullable', 'string', 'max:1000'],
             'item.overview_note' => ['nullable', 'string', 'max:500'],
@@ -2396,11 +2525,11 @@ class AdminContentController extends Controller
             'item.compare_title' => ['nullable', 'string', 'max:160'],
             'item.compare_text' => ['nullable', 'string', 'max:1000'],
             'item.compare_button_label' => ['nullable', 'string', 'max:80'],
-            'item.compare_button_url' => ['nullable', 'string', 'max:255'],
+            'item.compare_button_url' => ['nullable', 'string', 'max:255', new SafeUrl],
             'item.discover_eyebrow' => ['nullable', 'string', 'max:80'],
             'item.discover_title' => ['nullable', 'string', 'max:160'],
             'item.discover_link_label' => ['nullable', 'string', 'max:80'],
-            'item.discover_link_url' => ['nullable', 'string', 'max:255'],
+            'item.discover_link_url' => ['nullable', 'string', 'max:255', new SafeUrl],
             'item.discover_product_1' => ['nullable', 'string', Rule::in(array_keys(config('products.details', [])))],
             'item.discover_product_2' => ['nullable', 'string', Rule::in(array_keys(config('products.details', [])))],
             'item.discover_product_3' => ['nullable', 'string', Rule::in(array_keys(config('products.details', [])))],
@@ -2539,7 +2668,7 @@ class AdminContentController extends Controller
             'item.label' => ['required', 'string', 'max:120'],
             'item.description' => ['nullable', 'string', 'max:600'],
             'item.image_alt' => ['nullable', 'string', 'max:160'],
-            'item.url' => ['nullable', 'string', 'max:255'],
+            'item.url' => ['nullable', 'string', 'max:255', new SafeUrl],
             'item.status' => ['required', Rule::in(['published', 'draft'])],
             'item_image' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:4096'],
         ];
@@ -2559,7 +2688,7 @@ class AdminContentController extends Controller
                 continue;
             }
 
-            $rules[$key] = $field['rules'] ?? ['nullable', 'string'];
+            $rules[$key] = $this->fieldRules($field);
             $attributes[$key] = $field['label'];
         }
 
@@ -2681,7 +2810,7 @@ class AdminContentController extends Controller
         $mainFields = collect($config['fields'])->reject(fn (array $field): bool => str_starts_with($field['name'], 'slide_'));
 
         foreach ($mainFields as $field) {
-            $rules["fields.{$field['name']}"] = $field['rules'] ?? ['nullable', 'string'];
+            $rules["fields.{$field['name']}"] = $this->fieldRules($field);
         }
 
         $request->validate($rules);
@@ -2765,7 +2894,7 @@ class AdminContentController extends Controller
         ];
 
         foreach ($mainFields as $field) {
-            $rules["fields.{$field['name']}"] = $field['rules'] ?? ['nullable', 'string'];
+            $rules["fields.{$field['name']}"] = $this->fieldRules($field);
         }
 
         $request->validate($rules);
@@ -2848,7 +2977,7 @@ class AdminContentController extends Controller
 
         foreach ($fields as $field) {
             $key = $field['type'] === 'image' ? "images.{$field['name']}" : "fields.{$field['name']}";
-            $rules[$key] = $field['rules'] ?? ['nullable', 'string'];
+            $rules[$key] = $this->fieldRules($field);
             $attributes[$key] = $field['label'];
         }
 
@@ -2934,7 +3063,7 @@ class AdminContentController extends Controller
 
         foreach ($fields as $field) {
             $key = $field['type'] === 'image' ? "images.{$field['name']}" : "fields.{$field['name']}";
-            $rules[$key] = $field['rules'] ?? ['nullable', 'string'];
+            $rules[$key] = $this->fieldRules($field);
             $attributes[$key] = $field['label'];
         }
 
@@ -3060,6 +3189,51 @@ class AdminContentController extends Controller
             ['key' => CmsSection::storageKey($section, $this->contentLocale())],
             ['data' => $data],
         );
+    }
+
+    /**
+     * Update a section's stored content in every CMS locale without touching localized fields.
+     *
+     * @param  callable(array<string, mixed>): array<string, mixed>  $mutate
+     */
+    private function updateSectionForAllLocales(string $section, callable $mutate): void
+    {
+        foreach (['id', 'en'] as $locale) {
+            $data = CmsSection::contentFor($section, $locale);
+            $updated = $mutate($data);
+
+            if ($updated !== $data) {
+                CmsSection::query()->updateOrCreate(
+                    ['key' => CmsSection::storageKey($section, $locale)],
+                    ['data' => $updated],
+                );
+            }
+        }
+    }
+
+    /**
+     * Build validation rules for one configurable section field.
+     *
+     * @param  array<string, mixed>  $field
+     * @return list<mixed>
+     */
+    private function fieldRules(array $field): array
+    {
+        $rules = $field['rules'] ?? ['nullable', 'string'];
+
+        if ($this->isUrlFieldName((string) $field['name'])) {
+            $rules[] = new SafeUrl;
+        }
+
+        return $rules;
+    }
+
+    /**
+     * Whether a configurable field stores a URL/link.
+     */
+    private function isUrlFieldName(string $name): bool
+    {
+        return $name === 'map_link' || str_ends_with($name, '_url');
     }
 
     /**

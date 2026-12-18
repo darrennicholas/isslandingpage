@@ -891,4 +891,285 @@ class LandingCmsFullSyncTest extends TestCase
             ->assertDontSee('SYNC-SOCIAL-TAGLINE')
             ->assertDontSee('id="site-footer"', false);
     }
+
+    public function test_reused_product_slug_releases_stale_config_slug_claim(): void
+    {
+        Storage::fake('public');
+        $admin = User::factory()->admin()->create();
+
+        $this->actingAs($admin)->put('/admin/konten/products/1', [
+            'item' => [
+                'name' => 'MK-HD2',
+                'slug' => 'mk-hd2-baru',
+                'category' => 'hemodialisa',
+                'brand' => 'MK Cells',
+                'description' => 'Deskripsi produk MK-HD2',
+                'status' => 'published',
+            ],
+        ])->assertSessionHasNoErrors();
+
+        $catalog = collect(CmsSection::catalogProducts(CmsSection::contentFor('products.catalog', 'id')));
+        $renamed = $catalog->firstWhere('id', 1);
+        $this->assertSame('mk-hd2', $renamed['config_slug'] ?? null);
+        $this->assertSees('/produk/mk-hd2-baru', ['MK-HD2', 'Layar sentuh berwarna']);
+
+        $this->actingAs($admin)->post('/admin/konten/products', [
+            'item' => [
+                'name' => 'Produk Baru MK-HD2',
+                'slug' => 'mk-hd2',
+                'category' => 'hemodialisa',
+                'brand' => 'MK Cells',
+                'description' => 'Deskripsi produk baru',
+                'status' => 'published',
+            ],
+            'item_image' => UploadedFile::fake()->image('new-product.jpg'),
+        ])->assertSessionHasNoErrors();
+
+        $catalog = collect(CmsSection::catalogProducts(CmsSection::contentFor('products.catalog', 'id')));
+        $renamed = $catalog->firstWhere('id', 1);
+        $newProduct = $catalog->firstWhere('slug', 'mk-hd2');
+        $this->assertNotNull($newProduct);
+        $this->assertArrayNotHasKey('config_slug', $renamed);
+
+        $configSlugs = $catalog->pluck('config_slug')->filter()->values()->all();
+        $this->assertSame(array_values(array_unique($configSlugs)), $configSlugs);
+
+        $records = CmsSection::productDetailRecords(
+            CmsSection::contentFor('products.detail', 'id'),
+            CmsSection::contentFor('products.catalog', 'id'),
+            CmsSection::contentFor('products.categories', 'id'),
+        );
+        $this->assertSame('both', $records['mk-hd2']['source'] ?? null);
+        $this->assertSame('catalog', $records['mk-hd2-baru']['source'] ?? null);
+        $this->assertSees('/produk/mk-hd2', ['Produk Baru MK-HD2', 'Layar sentuh berwarna']);
+        $this->assertSees('/produk/mk-hd2-baru', ['MK-HD2']);
+    }
+
+    public function test_deleted_product_with_config_slug_does_not_resurrect_config_fallback(): void
+    {
+        Storage::fake('public');
+        $admin = User::factory()->admin()->create();
+
+        $this->actingAs($admin)->delete('/admin/konten/products/1')->assertSessionHasNoErrors();
+
+        $this->withSession(['locale' => 'id'])->get('/produk/mk-hd2')->assertNotFound();
+        $this->withSession(['locale' => 'en'])->get('/produk/mk-hd2')->assertNotFound();
+
+        $catalogData = CmsSection::contentFor('products.catalog', 'id');
+        $this->assertContains('mk-hd2', $catalogData['hidden_config_slugs'] ?? []);
+
+        $this->actingAs($admin)->post('/admin/konten/products', [
+            'item' => [
+                'name' => 'MK-HD2 Reborn',
+                'slug' => 'mk-hd2',
+                'category' => 'hemodialisa',
+                'brand' => 'MK Cells',
+                'description' => 'Deskripsi produk reborn',
+                'status' => 'published',
+            ],
+            'item_image' => UploadedFile::fake()->image('reborn.jpg'),
+        ])->assertSessionHasNoErrors();
+
+        $this->assertSees('/produk/mk-hd2', ['MK-HD2 Reborn']);
+    }
+
+    public function test_deleted_publication_with_config_slug_does_not_resurrect_config_fallback(): void
+    {
+        $admin = User::factory()->admin()->create();
+
+        $this->actingAs($admin)->delete('/admin/konten/publications/1')->assertSessionHasNoErrors();
+
+        $this->withSession(['locale' => 'id'])->get('/berita/perkuat-layanan-kesehatan-bersama-rsjpd-oputa-yi-koo')->assertNotFound();
+        $this->withSession(['locale' => 'en'])->get('/berita/perkuat-layanan-kesehatan-bersama-rsjpd-oputa-yi-koo')->assertNotFound();
+        $this->assertSees('/berita/interskala-hadir-di-jnhc-2026-shangri-la-jakarta', ['Interskala Hadir di JNHC 2026']);
+
+        $this->actingAs($admin)->post('/admin/konten/publications', [
+            'item' => [
+                'type' => 'berita',
+                'title' => 'Publikasi Config Pengganti',
+                'slug' => 'perkuat-layanan-kesehatan-bersama-rsjpd-oputa-yi-koo',
+                'tag' => 'Berita',
+                'date' => '18 Desember 2026',
+                'excerpt' => 'Ringkasan',
+                'body' => 'Isi publikasi',
+                'status' => 'published',
+            ],
+        ])->assertSessionHasNoErrors();
+
+        $this->assertSees('/berita/perkuat-layanan-kesehatan-bersama-rsjpd-oputa-yi-koo', ['Publikasi Config Pengganti']);
+    }
+
+    public function test_english_locale_product_slug_change_syncs_both_locales(): void
+    {
+        $admin = User::factory()->admin()->create();
+
+        $this->actingAs($admin)->put('/admin/konten/products/1', [
+            'item' => [
+                'name' => 'MK-HD2',
+                'slug' => 'mk-hd2',
+                'category' => 'hemodialisa',
+                'brand' => 'MK Cells',
+                'description' => 'Deskripsi produk MK-HD2',
+                'status' => 'published',
+                'type' => 'Hemodialysis',
+                'specs' => 'SPEC-LAMA',
+                'about' => 'ABOUT-LAMA',
+                'related_products' => 'mk-hdf, mk-hd1',
+            ],
+        ])->assertSessionHasNoErrors();
+
+        $this->withSession(['cms_content_locale' => 'en'])->actingAs($admin)->put('/admin/konten/products/1', [
+            'item' => [
+                'name' => 'MK-HD2',
+                'slug' => 'mk-hd2-en-baru',
+                'category' => 'hemodialisa',
+                'brand' => 'MK Cells',
+                'description' => 'Deskripsi produk MK-HD2',
+                'status' => 'published',
+            ],
+        ])->assertSessionHasNoErrors();
+
+        foreach (['id', 'en'] as $locale) {
+            $catalog = collect(CmsSection::catalogProducts(CmsSection::contentFor('products.catalog', $locale)));
+            $this->assertSame('mk-hd2-en-baru', $catalog->firstWhere('id', 1)['slug'] ?? null);
+            $this->assertNotContains('mk-hd2', $catalog->pluck('slug')->all());
+
+            $comparison = collect(CmsSection::comparisonItems(CmsSection::contentFor('products.comparison', $locale)));
+            $comparisonItem = $comparison->firstWhere('slug', 'mk-hd2-en-baru');
+            $this->assertNotNull($comparisonItem);
+            $this->assertSame('/produk/mk-hd2-en-baru', $comparisonItem['url'] ?? null);
+
+            $detail = CmsSection::contentFor('products.detail', $locale);
+            $override = collect(CmsSection::productDetailOverrides($detail))->get('mk-hd2-en-baru');
+            $this->assertNotNull($override);
+            $this->assertSame(['SPEC-LAMA'], $override['specs']);
+            $this->assertSame('mk-hdf, mk-hd1', $override['related_products']);
+        }
+
+        $this->assertSees('/produk/mk-hd2-en-baru', ['MK-HD2', 'SPEC-LAMA']);
+        $this->withSession(['locale' => 'en'])->get('/produk/mk-hd2-en-baru')->assertOk()->assertSee('MK-HD2', false);
+        $this->withSession(['locale' => 'id'])->get('/produk/mk-hd2')->assertNotFound();
+        $this->withSession(['locale' => 'en'])->get('/produk/mk-hd2')->assertNotFound();
+
+        $this->withSession(['cms_content_locale' => 'en'])->actingAs($admin)->put('/admin/konten/products/2', [
+            'item' => [
+                'name' => 'MK-HD1',
+                'slug' => 'mk-hd2-en-baru',
+                'category' => 'hemodialisa',
+                'brand' => 'MK Cells',
+                'description' => 'Deskripsi produk MK-HD1',
+                'status' => 'published',
+            ],
+        ])->assertSessionHasErrors('item.slug');
+    }
+
+    public function test_english_locale_category_slug_change_cascades_to_both_catalogs(): void
+    {
+        $admin = User::factory()->admin()->create();
+
+        $this->withSession(['cms_content_locale' => 'en'])->actingAs($admin)->put('/admin/konten/product-categories/1', [
+            'item' => [
+                'name' => 'Rapid Test',
+                'slug' => 'rapid-en-baru',
+                'description' => 'Rapid Test',
+                'status' => 'published',
+            ],
+        ])->assertSessionHasNoErrors();
+
+        foreach (['id', 'en'] as $locale) {
+            $categories = collect(CmsSection::productCategories(CmsSection::contentFor('products.categories', $locale)));
+            $this->assertSame('rapid-en-baru', $categories->firstWhere('id', 1)['slug'] ?? null);
+
+            $catalog = collect(CmsSection::catalogProducts(CmsSection::contentFor('products.catalog', $locale)));
+            $this->assertGreaterThanOrEqual(3, $catalog->where('category', 'rapid-en-baru')->count());
+            $this->assertSame(0, $catalog->where('category', 'rapid')->count());
+        }
+
+        $this->withSession(['locale' => 'id'])->get('/produk')
+            ->assertOk()
+            ->assertSee('data-product-filter="rapid-en-baru"', false)
+            ->assertDontSee('data-product-filter="rapid"', false);
+        $this->withSession(['locale' => 'en'])->get('/produk')
+            ->assertOk()
+            ->assertSee('data-product-filter="rapid-en-baru"', false)
+            ->assertDontSee('data-product-filter="rapid"', false);
+
+        $this->withSession(['cms_content_locale' => 'en'])->actingAs($admin)->put('/admin/konten/product-categories/2', [
+            'item' => [
+                'name' => 'Hemodialisa',
+                'slug' => 'rapid-en-baru',
+                'description' => 'Hemodialisa',
+                'status' => 'published',
+            ],
+        ])->assertSessionHasErrors('item.slug');
+    }
+
+    public function test_english_locale_publication_slug_change_updates_highlights_and_both_locales(): void
+    {
+        $admin = User::factory()->admin()->create();
+
+        $this->withSession(['cms_content_locale' => 'en'])->actingAs($admin)->post('/admin/konten/publications', [
+            'item' => [
+                'type' => 'berita',
+                'title' => 'Publikasi English',
+                'slug' => 'publikasi-en-lama',
+                'tag' => 'Berita',
+                'date' => '18 Desember 2026',
+                'excerpt' => 'Ringkasan',
+                'body' => 'Isi publikasi',
+                'status' => 'published',
+            ],
+        ])->assertSessionHasNoErrors();
+
+        $publicationId = collect(CmsSection::publicationItems(CmsSection::contentFor('news.publications', 'id')))
+            ->firstWhere('slug', 'publikasi-en-lama')['id'] ?? null;
+        $this->assertNotNull($publicationId);
+
+        $this->withSession(['cms_content_locale' => 'en'])->actingAs($admin)->put('/admin/konten/news.highlights', [
+            'fields' => $this->payload('news.highlights', [
+                'status' => 'published',
+                'title' => 'Sorotan',
+                'featured_title' => 'Judul Sorotan',
+                'highlight_1_slug' => 'publikasi-en-lama',
+                'highlight_2_slug' => '',
+            ]),
+        ])->assertSessionHasNoErrors();
+
+        $this->withSession(['cms_content_locale' => 'en'])->actingAs($admin)->put("/admin/konten/publications/{$publicationId}", [
+            'item' => [
+                'type' => 'berita',
+                'title' => 'Publikasi English Baru',
+                'slug' => 'publikasi-en-baru',
+                'tag' => 'Berita',
+                'date' => '18 Desember 2026',
+                'excerpt' => 'Ringkasan',
+                'body' => 'Isi publikasi',
+                'status' => 'published',
+            ],
+        ])->assertSessionHasNoErrors();
+
+        foreach (['id', 'en'] as $locale) {
+            $this->assertSame('publikasi-en-baru', CmsSection::contentFor('news.highlights', $locale)['highlight_1_slug'] ?? null);
+
+            $slugs = collect(CmsSection::publicationItems(CmsSection::contentFor('news.publications', $locale)))->pluck('slug')->all();
+            $this->assertContains('publikasi-en-baru', $slugs);
+            $this->assertNotContains('publikasi-en-lama', $slugs);
+        }
+
+        $this->withSession(['locale' => 'id'])->get('/berita/publikasi-en-lama')->assertNotFound();
+        $this->withSession(['locale' => 'en'])->get('/berita/publikasi-en-lama')->assertNotFound();
+        $this->withSession(['locale' => 'id'])->get('/berita/publikasi-en-baru')->assertOk();
+        $this->withSession(['locale' => 'en'])->get('/berita/publikasi-en-baru')->assertOk()->assertSee('Publikasi English Baru');
+
+        $this->withSession(['cms_content_locale' => 'en'])->actingAs($admin)->post('/admin/konten/publications', [
+            'item' => [
+                'type' => 'berita',
+                'title' => 'Duplikat',
+                'slug' => 'publikasi-en-baru',
+                'tag' => 'Berita',
+                'date' => '18 Desember 2026',
+                'status' => 'published',
+            ],
+        ])->assertSessionHasErrors('item.slug');
+    }
 }

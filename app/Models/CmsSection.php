@@ -193,7 +193,7 @@ class CmsSection extends Model
         return preg_match('/(?:^|_)image(?:_\d+)?$/', $key) === 1
             || str_ends_with($key, '_logo')
             || $key === 'panel_icon'
-            || in_array($key, ['active', 'canonical_url', 'count', 'email', 'event_date', 'icon', 'id', 'left', 'page', 'phone', 'phone_number', 'position', 'robots_index', 'slug', 'sort_order', 'status', 'text_alignment', 'top', 'type', 'value', 'whatsapp', 'year'], true)
+            || in_array($key, ['active', 'canonical_url', 'count', 'email', 'event_date', 'hidden_config_slugs', 'icon', 'id', 'left', 'page', 'phone', 'phone_number', 'position', 'robots_index', 'slug', 'sort_order', 'status', 'text_alignment', 'top', 'type', 'value', 'whatsapp', 'year'], true)
             || str_ends_with($key, '_position')
             || str_ends_with($key, '_slug')
             || str_ends_with($key, '_url')
@@ -425,9 +425,10 @@ class CmsSection extends Model
         $configuredProducts = config('products.details', []);
         $catalogProducts = static::catalogProducts($catalogData);
         $categoryNames = collect(static::productCategories($categoriesData))->pluck('name', 'slug')->all();
-        $claimedConfigSlugs = [];
+        $hiddenConfigSlugs = array_map('strval', (array) ($catalogData['hidden_config_slugs'] ?? []));
+        $configOwners = [];
 
-        foreach ($catalogProducts as $catalogProduct) {
+        foreach ($catalogProducts as $catalogIndex => $catalogProduct) {
             $slug = trim((string) ($catalogProduct['slug'] ?? ''));
 
             if ($slug === '') {
@@ -436,10 +437,16 @@ class CmsSection extends Model
 
             $configKey = trim((string) ($catalogProduct['config_slug'] ?? $slug));
 
-            if ($configKey !== '' && array_key_exists($configKey, $configuredProducts)) {
-                $claimedConfigSlugs[$configKey] = true;
+            if ($configKey === '' || ! array_key_exists($configKey, $configuredProducts) || ! is_array($configuredProducts[$configKey])) {
+                continue;
+            }
+
+            if (! isset($configOwners[$configKey]) || $slug === $configKey) {
+                $configOwners[$configKey] = $catalogIndex;
             }
         }
+
+        $claimedConfigSlugs = array_fill_keys(array_keys($configOwners), true);
 
         $makeConfigRecord = static function (string $slug, array $product): array {
             return [
@@ -466,14 +473,14 @@ class CmsSection extends Model
 
             $slug = (string) $slug;
 
-            if (isset($claimedConfigSlugs[$slug])) {
+            if (isset($claimedConfigSlugs[$slug]) || in_array($slug, $hiddenConfigSlugs, true)) {
                 continue;
             }
 
             $records[$slug] = $makeConfigRecord($slug, $product);
         }
 
-        foreach ($catalogProducts as $catalogProduct) {
+        foreach ($catalogProducts as $catalogIndex => $catalogProduct) {
             $slug = trim((string) ($catalogProduct['slug'] ?? ''));
 
             if ($slug === '') {
@@ -481,7 +488,7 @@ class CmsSection extends Model
             }
 
             $configKey = trim((string) ($catalogProduct['config_slug'] ?? $slug));
-            $configured = $configKey !== '' && array_key_exists($configKey, $configuredProducts) && is_array($configuredProducts[$configKey])
+            $configured = $configKey !== '' && ($configOwners[$configKey] ?? null) === $catalogIndex
                 ? $configuredProducts[$configKey]
                 : null;
             $existing = $configured !== null ? $makeConfigRecord($configKey, $configured) : [];

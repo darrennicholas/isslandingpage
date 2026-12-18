@@ -190,13 +190,14 @@ Route::get('/berita/{slug}', function (string $slug) {
     $publicationData = CmsSection::content('news.publications');
     $items = collect(CmsSection::publicationItems($publicationData));
     $currentPublication = $items->first(fn (array $item): bool => ($item['slug'] ?? null) === $slug);
+    $claimedConfigSlugs = $items->pluck('config_slug')->filter()->map(fn ($value): string => (string) $value)->all();
+    $hiddenConfigSlugs = collect($publicationData['hidden_config_slugs'] ?? [])->map(fn ($value): string => (string) $value)->all();
 
     if ($currentPublication !== null) {
         abort_if(($currentPublication['status'] ?? 'published') !== 'published', 404);
         $publication = $currentPublication;
     } else {
-        $claimedConfigSlugs = $items->pluck('config_slug')->filter()->map(fn ($value): string => (string) $value)->all();
-        abort_if(in_array($slug, $claimedConfigSlugs, true), 404);
+        abort_if(in_array($slug, $claimedConfigSlugs, true) || in_array($slug, $hiddenConfigSlugs, true), 404);
         $publication = config("news.details.{$slug}");
     }
 
@@ -210,7 +211,9 @@ Route::get('/berita/{slug}', function (string $slug) {
 
     if ($related->isEmpty()) {
         $related = collect(config('news.details'))
-            ->reject(fn ($item, $key) => $key === $slug)
+            ->reject(fn ($item, $key): bool => $key === $slug
+                || in_array((string) $key, $claimedConfigSlugs, true)
+                || in_array((string) $key, $hiddenConfigSlugs, true))
             ->take(2);
     }
 
