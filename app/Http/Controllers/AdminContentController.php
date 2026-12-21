@@ -14,6 +14,9 @@ use Illuminate\View\View;
 
 class AdminContentController extends Controller
 {
+    /** @var list<string> */
+    private array $imagesToDeleteAfterSave = [];
+
     /**
      * Icons available for mission items.
      *
@@ -288,9 +291,7 @@ class AdminContentController extends Controller
 
         $storedPath = $file->store('cms', 'public');
 
-        if (is_string($oldPath) && str_starts_with($oldPath, 'storage/cms/')) {
-            Storage::disk('public')->delete(str_replace('storage/', '', $oldPath));
-        }
+        $this->deleteCmsImageAfterSave($oldPath);
 
         return 'storage/'.$storedPath;
     }
@@ -408,7 +409,7 @@ class AdminContentController extends Controller
         abort_if($current === null, 404);
 
         if (is_string($current['image'] ?? null) && str_starts_with($current['image'], 'storage/cms/')) {
-            Storage::disk('public')->delete(str_replace('storage/', '', $current['image']));
+            $this->deleteCmsImageAfterSave($current['image']);
         }
 
         $data['items'] = array_values(array_filter($items, fn (array $row): bool => $row['id'] !== $item));
@@ -484,9 +485,7 @@ class AdminContentController extends Controller
 
         $storedPath = $file->store('cms', 'public');
 
-        if (is_string($oldPath) && str_starts_with($oldPath, 'storage/cms/')) {
-            Storage::disk('public')->delete(str_replace('storage/', '', $oldPath));
-        }
+        $this->deleteCmsImageAfterSave($oldPath);
 
         return 'storage/'.$storedPath;
     }
@@ -634,7 +633,7 @@ class AdminContentController extends Controller
         abort_if($current === null, 404);
 
         if (is_string($current['image'] ?? null) && str_starts_with($current['image'], 'storage/cms/')) {
-            Storage::disk('public')->delete(str_replace('storage/', '', $current['image']));
+            $this->deleteCmsImageAfterSave($current['image']);
         }
 
         $data['items'] = array_values(array_filter($items, fn (array $row): bool => $row['id'] !== $item));
@@ -697,9 +696,7 @@ class AdminContentController extends Controller
 
         $storedPath = $file->store('cms', 'public');
 
-        if (is_string($oldPath) && str_starts_with($oldPath, 'storage/cms/')) {
-            Storage::disk('public')->delete(str_replace('storage/', '', $oldPath));
-        }
+        $this->deleteCmsImageAfterSave($oldPath);
 
         return 'storage/'.$storedPath;
     }
@@ -902,7 +899,7 @@ class AdminContentController extends Controller
         abort_if($current === null, 404);
 
         if (is_string($current['image'] ?? null) && str_starts_with($current['image'], 'storage/cms/')) {
-            Storage::disk('public')->delete(str_replace('storage/', '', $current['image']));
+            $this->deleteCmsImageAfterSave($current['image']);
         }
 
         $data['items'] = array_values(array_filter($items, fn (array $row): bool => $row['id'] !== $item));
@@ -1037,7 +1034,7 @@ class AdminContentController extends Controller
             $storedPath = 'storage/'.$file->store('cms', 'public');
 
             if (str_starts_with($oldPath, 'storage/cms/')) {
-                Storage::disk('public')->delete(str_replace('storage/', '', $oldPath));
+                $this->deleteCmsImageAfterSave($oldPath);
             }
 
             $feature['image'] = $storedPath;
@@ -1275,7 +1272,7 @@ class AdminContentController extends Controller
         abort_if($current === null, 404);
 
         if (is_string($current['image'] ?? null) && str_starts_with($current['image'], 'storage/cms/')) {
-            Storage::disk('public')->delete(str_replace('storage/', '', $current['image']));
+            $this->deleteCmsImageAfterSave($current['image']);
         }
 
         $data['items'] = array_values(array_filter($items, fn (array $row): bool => $row['id'] !== $item));
@@ -1493,7 +1490,7 @@ class AdminContentController extends Controller
         abort_if($current === null, 404);
 
         if (is_string($current['image'] ?? null) && str_starts_with($current['image'], 'storage/cms/')) {
-            Storage::disk('public')->delete(str_replace('storage/', '', $current['image']));
+            $this->deleteCmsImageAfterSave($current['image']);
         }
 
         $data['items'] = array_values(array_filter($items, fn (array $row): bool => $row['id'] !== $item));
@@ -1996,7 +1993,7 @@ class AdminContentController extends Controller
         $product = collect($items)->firstWhere('id', $item);
         abort_if($product === null, 404);
         if (str_starts_with($product['image'], 'storage/cms/')) {
-            Storage::disk('public')->delete(str_replace('storage/', '', $product['image']));
+            $this->deleteCmsImageAfterSave($product['image']);
         }
         $data['items'] = array_values(array_filter($items, fn (array $row): bool => $row['id'] !== $item));
         $this->addHiddenConfigSlugs($data, [$product['slug'] ?? '', $product['config_slug'] ?? ''], array_keys(config('products.details', [])));
@@ -2644,7 +2641,7 @@ class AdminContentController extends Controller
 
         foreach (['image', 'detail_image', 'detail_logo'] as $imageKey) {
             if (is_string($current[$imageKey] ?? null) && str_starts_with($current[$imageKey], 'storage/cms/')) {
-                Storage::disk('public')->delete(str_replace('storage/', '', $current[$imageKey]));
+                $this->deleteCmsImageAfterSave($current[$imageKey]);
             }
         }
 
@@ -2762,9 +2759,7 @@ class AdminContentController extends Controller
 
         $storedPath = $file->store('cms', 'public');
 
-        if (is_string($oldPath) && str_starts_with($oldPath, 'storage/cms/')) {
-            Storage::disk('public')->delete(str_replace('storage/', '', $oldPath));
-        }
+        $this->deleteCmsImageAfterSave($oldPath);
 
         return 'storage/'.$storedPath;
     }
@@ -2999,7 +2994,7 @@ class AdminContentController extends Controller
                 $storedPath = $file->store('cms', 'public');
 
                 if (is_string($oldPath) && str_starts_with($oldPath, 'storage/cms/')) {
-                    Storage::disk('public')->delete(str_replace('storage/', '', $oldPath));
+                    $this->deleteCmsImageAfterSave($oldPath);
                 }
 
                 $data[$name] = 'storage/'.$storedPath;
@@ -3092,7 +3087,7 @@ class AdminContentController extends Controller
                 $storedPath = $file->store('cms', 'public');
 
                 if (is_string($oldPath) && str_starts_with($oldPath, 'storage/cms/')) {
-                    Storage::disk('public')->delete(str_replace('storage/', '', $oldPath));
+                    $this->deleteCmsImageAfterSave($oldPath);
                 }
 
                 $data[$name] = 'storage/'.$storedPath;
@@ -3189,6 +3184,20 @@ class AdminContentController extends Controller
             ['key' => CmsSection::storageKey($section, $this->contentLocale())],
             ['data' => $data],
         );
+
+        foreach (array_unique($this->imagesToDeleteAfterSave) as $path) {
+            Storage::disk('public')->delete($path);
+        }
+
+        $this->imagesToDeleteAfterSave = [];
+    }
+
+    /** Queue a replaced CMS upload for deletion after its content is saved. */
+    private function deleteCmsImageAfterSave(mixed $path): void
+    {
+        if (is_string($path) && str_starts_with($path, 'storage/cms/')) {
+            $this->imagesToDeleteAfterSave[] = substr($path, strlen('storage/'));
+        }
     }
 
     /**

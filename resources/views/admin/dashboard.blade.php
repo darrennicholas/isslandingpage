@@ -11,24 +11,12 @@
                 <p class="mt-1.5 text-xs leading-5 text-[#7B8A83]">{{ __('Ringkasan konten dan aktivitas situs Interskala Sehat Sejahtera.') }}</p>
             </div>
 
-            <form method="GET" action="{{ route('admin.dashboard') }}" class="flex flex-wrap items-center gap-2">
-                <label class="relative block">
-                    <span class="sr-only">{{ __('Tanggal mulai') }}</span>
-                    <input type="date" name="start_date" value="{{ $startDate->format('Y-m-d') }}" class="h-10 w-[148px] rounded-[8px] border border-[#E1E9E4] bg-white px-3 text-[11px] font-semibold text-[#4B5B54] focus:border-forest-500 focus:outline-none focus:ring-2 focus:ring-forest-500/10">
-                </label>
-                <span class="text-[11px] font-semibold text-[#8C9B94]">–</span>
-                <label class="relative block">
-                    <span class="sr-only">{{ __('Tanggal akhir') }}</span>
-                    <input type="date" name="end_date" value="{{ $endDate->format('Y-m-d') }}" class="h-10 w-[148px] rounded-[8px] border border-[#E1E9E4] bg-white px-3 text-[11px] font-semibold text-[#4B5B54] focus:border-forest-500 focus:outline-none focus:ring-2 focus:ring-forest-500/10">
-                </label>
-                <button type="submit" class="inline-flex h-10 items-center gap-2 rounded-[8px] bg-forest-700 px-4 text-[11px] font-bold text-white transition hover:bg-forest-800">
-                    {{ __('Terapkan Periode') }}
-                </button>
+            <div class="flex flex-wrap items-center gap-2">
                 <a href="{{ route('products') }}" target="_blank" rel="noopener noreferrer" class="inline-flex h-10 items-center gap-2 rounded-[8px] border border-[#DDE7E1] bg-white px-3.5 text-[11px] font-bold text-[#21362D] transition hover:border-forest-300 hover:bg-forest-50">
                     <x-icon name="arrow-up-right" class="h-3.5 w-3.5 text-forest-700" />
                     {{ __('Lihat Katalog') }}
                 </a>
-            </form>
+            </div>
         </div>
 
         <div class="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -71,7 +59,7 @@
                 </div>
 
                 <p class="mt-5 text-[11px] leading-5 text-[#8C9B94]">
-                    {{ __('Data diambil dari katalog produk yang saat ini dikelola melalui konfigurasi aplikasi.') }}
+                    {{ __('Data diambil dari katalog produk dan kategori yang dikelola melalui CMS.') }}
                 </p>
             </section>
 

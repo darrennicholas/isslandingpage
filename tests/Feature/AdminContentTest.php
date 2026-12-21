@@ -6,6 +6,7 @@ use App\Models\CmsSection;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
@@ -1212,5 +1213,45 @@ class AdminContentTest extends TestCase
     {
         $this->get('/admin/konten/home.hero')
             ->assertRedirect('/admin/login');
+    }
+
+    public function test_replacing_a_cms_image_keeps_the_old_file_if_content_cannot_be_saved(): void
+    {
+        Storage::fake('public');
+        $admin = User::factory()->admin()->create();
+        Storage::disk('public')->put('cms/original-banner.jpg', 'original image');
+
+        CmsSection::query()->create([
+            'key' => 'contact.page',
+            'data' => [
+                'status' => 'published',
+                'banner_image' => 'storage/cms/original-banner.jpg',
+                'banner_alt' => 'Banner lama',
+            ],
+        ]);
+
+        Event::listen('eloquent.saving: '.CmsSection::class, function (CmsSection $section): void {
+            if ($section->key === 'contact.page') {
+                throw new \RuntimeException('Simulated CMS persistence failure.');
+            }
+        });
+
+        $this->actingAs($admin)
+            ->put('/admin/konten/contact.page', [
+                'fields' => [
+                    'status' => 'published',
+                    'banner_alt' => 'Banner baru',
+                ],
+                'images' => [
+                    'banner_image' => UploadedFile::fake()->image('banner-baru.jpg'),
+                ],
+            ])
+            ->assertServerError();
+
+        Storage::disk('public')->assertExists('cms/original-banner.jpg');
+        $this->assertSame(
+            'storage/cms/original-banner.jpg',
+            CmsSection::query()->where('key', 'contact.page')->firstOrFail()->data['banner_image'],
+        );
     }
 }

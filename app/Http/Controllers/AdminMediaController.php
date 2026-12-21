@@ -84,7 +84,7 @@ class AdminMediaController extends Controller
 
         foreach ($request->file('files', []) as $file) {
             $name = Str::slug(pathinfo($file->getClientOriginalName(), PATHINFO_FILENAME));
-            $extension = strtolower($file->getClientOriginalExtension() ?: 'jpg');
+            $extension = $file->extension();
             $file->move($directory, ($name ?: 'media').'-'.Str::lower(Str::random(6)).'.'.$extension);
         }
 
