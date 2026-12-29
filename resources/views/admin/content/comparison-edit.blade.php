@@ -5,7 +5,7 @@
 @section('content')
     @php $isCreating = $isCreating ?? false; @endphp
 
-    <div class="mx-auto w-full max-w-[900px]">
+    <div class="mx-auto w-full max-w-[1080px]">
         <div class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
             <div>
                 <p class="text-[10px] font-bold uppercase tracking-[0.12em] text-[#7B8A83]">{{ $isCreating ? __('Konten Landing Page / Produk / Komparasi Produk / Tambah') : __('Konten Landing Page / Produk / Komparasi Produk / Edit') }}</p>
@@ -85,35 +85,38 @@
                             </button>
                         </div>
 
-                        <div class="mt-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-4" data-feature-rows>
+                        <div class="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3" data-feature-rows>
                             @foreach ($featureRows as $index => $feature)
-                                <div class="relative flex flex-col overflow-hidden rounded-[10px] border border-[#E1E8E3] bg-white shadow-[0_1px_2px_rgba(11,51,39,0.04)]" data-feature-row>
-                                    <button type="button" data-remove-feature class="absolute right-2 top-2 z-10 grid h-7 w-7 place-items-center rounded-full border border-red-100 bg-white/95 text-red-500 shadow-sm transition hover:bg-red-50 hover:text-red-700" title="{{ __('Hapus fitur') }}" aria-label="{{ __('Hapus fitur') }}">
-                                        <x-icon name="trash" class="h-3.5 w-3.5" />
-                                    </button>
-
-                                    <div class="relative grid h-28 place-items-center overflow-hidden bg-[#F7FAF8] p-3">
-                                        <img src="{{ ! empty($feature['image']) ? asset($feature['image']) : '' }}" alt="{{ $feature['title'] ?? '' }}" class="max-h-full max-w-full object-contain {{ empty($feature['image']) ? 'hidden' : '' }}" data-feature-preview>
-                                        <span class="text-[10px] font-semibold text-[#9AA8A1] {{ empty($feature['image']) ? '' : 'hidden' }}" data-feature-placeholder>{{ __('Belum ada gambar') }}</span>
+                                <div class="flex flex-col overflow-hidden rounded-[12px] border border-[#E1E8E3] bg-white shadow-[0_4px_14px_-10px_rgba(11,51,39,0.28)]" data-feature-row>
+                                    <div class="relative aspect-[16/10] w-full overflow-hidden bg-white">
+                                        <div class="absolute inset-3 flex items-center justify-center">
+                                            <img src="{{ ! empty($feature['image']) ? asset($feature['image']) : '' }}" alt="{{ $feature['title'] ?? '' }}" class="h-full w-full object-contain object-center {{ empty($feature['image']) ? 'hidden' : '' }}" data-feature-preview>
+                                        </div>
+                                        <span class="absolute inset-0 flex items-center justify-center text-[10px] font-semibold text-[#9AA8A1] {{ empty($feature['image']) ? '' : 'hidden' }}" data-feature-placeholder>{{ __('Belum ada gambar') }}</span>
                                     </div>
 
-                                    <div class="flex flex-1 flex-col gap-2.5 border-t border-[#EEF3F0] p-3">
+                                    <div class="flex flex-1 flex-col gap-3 border-t border-[#EEF3F0] bg-[#FBFDFC] p-4">
                                         <input type="hidden" name="item[features][{{ $index }}][image]" value="{{ $feature['image'] ?? '' }}">
 
-                                        <label class="inline-flex h-8 cursor-pointer items-center justify-center gap-1.5 rounded-[6px] border border-dashed border-forest-200 bg-forest-50/60 text-[9px] font-bold text-forest-700 transition hover:bg-forest-50">
-                                            <x-icon name="image" class="h-3.5 w-3.5" />
-                                            {{ __('Ganti Gambar') }}
-                                            <input type="file" name="feature_images[{{ $index }}]" accept="image/jpeg,image/png,image/webp" data-feature-image class="sr-only">
-                                        </label>
-
-                                        <div>
-                                            <label class="block text-[9px] font-bold uppercase tracking-[0.08em] text-[#8C9B94]">{{ __('Judul Fitur') }}</label>
-                                            <input type="text" name="item[features][{{ $index }}][title]" value="{{ $feature['title'] ?? '' }}" placeholder="{{ __('Judul fitur') }}" class="mt-1 h-9 w-full rounded-[6px] border border-[#DDE7E1] bg-white px-2.5 text-[11px] text-[#21362D] focus:border-forest-500 focus:outline-none focus:ring-2 focus:ring-forest-500/10">
+                                        <div class="flex items-center gap-2">
+                                            <label class="inline-flex h-9 flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-[7px] border border-dashed border-forest-200 bg-white text-[10px] font-bold text-forest-700 transition hover:bg-forest-50">
+                                                <x-icon name="image" class="h-3.5 w-3.5" />
+                                                {{ __('Ganti Gambar') }}
+                                                <input type="file" name="feature_images[{{ $index }}]" accept="image/jpeg,image/png,image/webp" data-feature-image class="sr-only">
+                                            </label>
+                                            <button type="button" data-remove-feature class="grid h-9 w-9 shrink-0 place-items-center rounded-[7px] border border-red-100 bg-white text-red-500 transition hover:bg-red-50 hover:text-red-700" title="{{ __('Hapus fitur') }}" aria-label="{{ __('Hapus fitur') }}">
+                                                <x-icon name="trash" class="h-3.5 w-3.5" />
+                                            </button>
                                         </div>
 
                                         <div>
-                                            <label class="block text-[9px] font-bold uppercase tracking-[0.08em] text-[#8C9B94]">{{ __('Keterangan') }}</label>
-                                            <input type="text" name="item[features][{{ $index }}][text]" value="{{ $feature['text'] ?? '' }}" placeholder="{{ __('Opsional') }}" class="mt-1 h-9 w-full rounded-[6px] border border-[#DDE7E1] bg-white px-2.5 text-[11px] text-[#21362D] focus:border-forest-500 focus:outline-none focus:ring-2 focus:ring-forest-500/10">
+                                            <label class="block text-[10px] font-bold text-[#5F7068]">{{ __('Judul Fitur') }}</label>
+                                            <input type="text" name="item[features][{{ $index }}][title]" value="{{ $feature['title'] ?? '' }}" placeholder="{{ __('Judul fitur') }}" class="mt-1.5 h-10 w-full rounded-[7px] border border-[#DDE7E1] bg-white px-3 text-xs text-[#21362D] focus:border-forest-500 focus:outline-none focus:ring-2 focus:ring-forest-500/10">
+                                        </div>
+
+                                        <div>
+                                            <label class="block text-[10px] font-bold text-[#5F7068]">{{ __('Keterangan') }}</label>
+                                            <input type="text" name="item[features][{{ $index }}][text]" value="{{ $feature['text'] ?? '' }}" placeholder="{{ __('Opsional') }}" class="mt-1.5 h-10 w-full rounded-[7px] border border-[#DDE7E1] bg-white px-3 text-xs text-[#21362D] focus:border-forest-500 focus:outline-none focus:ring-2 focus:ring-forest-500/10">
                                         </div>
                                     </div>
                                 </div>
@@ -121,33 +124,36 @@
                         </div>
 
                         <template data-feature-template>
-                            <div class="relative flex flex-col overflow-hidden rounded-[10px] border border-[#E1E8E3] bg-white shadow-[0_1px_2px_rgba(11,51,39,0.04)]" data-feature-row>
-                                <button type="button" data-remove-feature class="absolute right-2 top-2 z-10 grid h-7 w-7 place-items-center rounded-full border border-red-100 bg-white/95 text-red-500 shadow-sm transition hover:bg-red-50 hover:text-red-700" title="{{ __('Hapus fitur') }}" aria-label="{{ __('Hapus fitur') }}">
-                                    <x-icon name="trash" class="h-3.5 w-3.5" />
-                                </button>
-
-                                <div class="relative grid h-28 place-items-center overflow-hidden bg-[#F7FAF8] p-3">
-                                    <img src="" alt="" class="hidden max-h-full max-w-full object-contain" data-feature-preview>
-                                    <span class="text-[10px] font-semibold text-[#9AA8A1]" data-feature-placeholder>{{ __('Belum ada gambar') }}</span>
+                            <div class="flex flex-col overflow-hidden rounded-[12px] border border-[#E1E8E3] bg-white shadow-[0_4px_14px_-10px_rgba(11,51,39,0.28)]" data-feature-row>
+                                <div class="relative aspect-[16/10] w-full overflow-hidden bg-white">
+                                    <div class="absolute inset-3 flex items-center justify-center">
+                                        <img src="" alt="" class="hidden h-full w-full object-contain object-center" data-feature-preview>
+                                    </div>
+                                    <span class="absolute inset-0 flex items-center justify-center text-[10px] font-semibold text-[#9AA8A1]" data-feature-placeholder>{{ __('Belum ada gambar') }}</span>
                                 </div>
 
-                                <div class="flex flex-1 flex-col gap-2.5 border-t border-[#EEF3F0] p-3">
+                                <div class="flex flex-1 flex-col gap-3 border-t border-[#EEF3F0] bg-[#FBFDFC] p-4">
                                     <input type="hidden" name="item[features][__INDEX__][image]" value="">
 
-                                    <label class="inline-flex h-8 cursor-pointer items-center justify-center gap-1.5 rounded-[6px] border border-dashed border-forest-200 bg-forest-50/60 text-[9px] font-bold text-forest-700 transition hover:bg-forest-50">
-                                        <x-icon name="image" class="h-3.5 w-3.5" />
-                                        {{ __('Ganti Gambar') }}
-                                        <input type="file" name="feature_images[__INDEX__]" accept="image/jpeg,image/png,image/webp" data-feature-image class="sr-only">
-                                    </label>
-
-                                    <div>
-                                        <label class="block text-[9px] font-bold uppercase tracking-[0.08em] text-[#8C9B94]">{{ __('Judul Fitur') }}</label>
-                                        <input type="text" name="item[features][__INDEX__][title]" value="" placeholder="{{ __('Judul fitur') }}" class="mt-1 h-9 w-full rounded-[6px] border border-[#DDE7E1] bg-white px-2.5 text-[11px] text-[#21362D] focus:border-forest-500 focus:outline-none focus:ring-2 focus:ring-forest-500/10">
+                                    <div class="flex items-center gap-2">
+                                        <label class="inline-flex h-9 flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-[7px] border border-dashed border-forest-200 bg-white text-[10px] font-bold text-forest-700 transition hover:bg-forest-50">
+                                            <x-icon name="image" class="h-3.5 w-3.5" />
+                                            {{ __('Ganti Gambar') }}
+                                            <input type="file" name="feature_images[__INDEX__]" accept="image/jpeg,image/png,image/webp" data-feature-image class="sr-only">
+                                        </label>
+                                        <button type="button" data-remove-feature class="grid h-9 w-9 shrink-0 place-items-center rounded-[7px] border border-red-100 bg-white text-red-500 transition hover:bg-red-50 hover:text-red-700" title="{{ __('Hapus fitur') }}" aria-label="{{ __('Hapus fitur') }}">
+                                            <x-icon name="trash" class="h-3.5 w-3.5" />
+                                        </button>
                                     </div>
 
                                     <div>
-                                        <label class="block text-[9px] font-bold uppercase tracking-[0.08em] text-[#8C9B94]">{{ __('Keterangan') }}</label>
-                                        <input type="text" name="item[features][__INDEX__][text]" value="" placeholder="{{ __('Opsional') }}" class="mt-1 h-9 w-full rounded-[6px] border border-[#DDE7E1] bg-white px-2.5 text-[11px] text-[#21362D] focus:border-forest-500 focus:outline-none focus:ring-2 focus:ring-forest-500/10">
+                                        <label class="block text-[10px] font-bold text-[#5F7068]">{{ __('Judul Fitur') }}</label>
+                                        <input type="text" name="item[features][__INDEX__][title]" value="" placeholder="{{ __('Judul fitur') }}" class="mt-1.5 h-10 w-full rounded-[7px] border border-[#DDE7E1] bg-white px-3 text-xs text-[#21362D] focus:border-forest-500 focus:outline-none focus:ring-2 focus:ring-forest-500/10">
+                                    </div>
+
+                                    <div>
+                                        <label class="block text-[10px] font-bold text-[#5F7068]">{{ __('Keterangan') }}</label>
+                                        <input type="text" name="item[features][__INDEX__][text]" value="" placeholder="{{ __('Opsional') }}" class="mt-1.5 h-10 w-full rounded-[7px] border border-[#DDE7E1] bg-white px-3 text-xs text-[#21362D] focus:border-forest-500 focus:outline-none focus:ring-2 focus:ring-forest-500/10">
                                     </div>
                                 </div>
                             </div>
@@ -201,11 +207,10 @@
                     <div>
                         <label for="item-image" class="block text-[12px] font-bold text-[#21362D]">{{ __('Gambar Produk') }}</label>
                         <div class="mt-2 flex flex-col gap-4 sm:flex-row sm:items-center">
-                            <span class="flex h-20 w-28 shrink-0 items-center justify-center overflow-hidden rounded-[9px] border border-[#E1E8E3] bg-white" style="height: 5rem; width: 7rem; overflow: hidden;">
-                                @if (! empty($item['image']))
-                                    <img src="{{ asset($item['image']) }}" alt="{{ $item['name'] ?? '' }}" class="h-full w-full object-contain" style="width: 100%; height: 100%; object-fit: contain;" data-comparison-image-preview>
-                                @else
-                                    <x-icon name="image" class="h-6 w-6 text-[#8C9B94]" />
+                            <span class="flex aspect-[4/3] w-full max-w-[160px] shrink-0 items-center justify-center overflow-hidden rounded-[10px] border border-[#E1E8E3] bg-white p-3">
+                                <img src="{{ ! empty($item['image']) ? asset($item['image']) : '' }}" alt="{{ $item['name'] ?? '' }}" class="h-full w-full object-contain object-center {{ empty($item['image']) ? 'hidden' : '' }}" data-comparison-image-preview>
+                                @if (empty($item['image']))
+                                    <x-icon name="image" class="h-6 w-6 text-[#8C9B94]" data-comparison-image-placeholder />
                                 @endif
                             </span>
                             <div class="min-w-0 flex-1">
@@ -237,6 +242,10 @@
             const previewUrl = URL.createObjectURL(file);
             document.querySelectorAll('[data-comparison-image-preview]').forEach((image) => {
                 image.src = previewUrl;
+                image.classList.remove('hidden');
+            });
+            document.querySelectorAll('[data-comparison-image-placeholder]').forEach((placeholder) => {
+                placeholder.classList.add('hidden');
             });
         });
 

@@ -92,7 +92,6 @@
                                 <th class="px-4 py-3 sm:px-5">{{ __('Urutan') }}</th>
                                 <th class="px-4 py-3">{{ __('Pratinjau gambar') }}</th>
                                 <th class="px-4 py-3">{{ __('Alt text') }}</th>
-                                <th class="px-4 py-3">{{ __('Posisi gambar') }}</th>
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-[#EEF3F0]">
@@ -121,10 +120,9 @@
                                         @endif
                                     </td>
                                     <td class="max-w-[260px] truncate px-4 py-3.5 text-[#5F7068]">{{ $slideItem['alt'] ?: '—' }}</td>
-                                    <td class="px-4 py-3.5 text-[#5F7068]">{{ $slideItem['position'] ?: 'center' }}</td>
                                 </tr>
                             @empty
-                                <tr><td colspan="5" class="px-5 py-10 text-center text-xs text-[#7B8A83]">{{ __('Belum ada slide banner. Pilih Tambah Data untuk membuat slide pertama.') }}</td></tr>
+                                <tr><td colspan="4" class="px-5 py-10 text-center text-xs text-[#7B8A83]">{{ __('Belum ada slide banner. Pilih Tambah Data untuk membuat slide pertama.') }}</td></tr>
                             @endforelse
                         </tbody>
                     </table>

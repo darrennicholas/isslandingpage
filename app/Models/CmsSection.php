@@ -86,6 +86,19 @@ class CmsSection extends Model
             $content = static::syncSharedFields($content, $sharedContent);
         }
 
+        if ($key === 'home.distribution' && array_key_exists('title_line_2', $content)) {
+            $secondLine = trim((string) $content['title_line_2']);
+            $firstLine = trim((string) ($content['title_line_1'] ?? ''));
+
+            if ($secondLine !== '') {
+                $content['title_line_1'] = $firstLine === ''
+                    ? $secondLine
+                    : (str_contains($firstLine, $secondLine) ? $firstLine : $firstLine.' '.$secondLine);
+            }
+
+            unset($content['title_line_2']);
+        }
+
         if ($key === 'home.categories' && ! array_key_exists('cards', $stored) && isset($stored['card_1_title'])) {
             $content['cards'] = collect([1, 2, 3])
                 ->map(fn (int $index): array => [

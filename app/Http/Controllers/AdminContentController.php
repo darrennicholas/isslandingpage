@@ -2798,7 +2798,6 @@ class AdminContentController extends Controller
 
         $rules = [
             'fields.alt' => ['nullable', 'string', 'max:160'],
-            'fields.position' => ['nullable', 'string', 'max:40'],
             'fields.status' => ['required', 'in:draft,published'],
             'images.image' => $imageRules,
         ];
@@ -2828,7 +2827,7 @@ class AdminContentController extends Controller
             'id' => $slide,
             'image' => $image,
             'alt' => $request->input('fields.alt', ''),
-            'position' => $request->input('fields.position', 'center') ?: 'center',
+            'position' => 'center',
             'status' => $status,
             'content' => $content,
         ];
@@ -2883,7 +2882,6 @@ class AdminContentController extends Controller
         $mainFields = collect($config['fields'])->reject(fn (array $field): bool => str_starts_with($field['name'], 'slide_'));
         $rules = [
             'fields.alt' => ['nullable', 'string', 'max:160'],
-            'fields.position' => ['nullable', 'string', 'max:40'],
             'fields.status' => ['required', 'in:draft,published'],
             'images.image' => $imageRules,
         ];
@@ -2907,7 +2905,6 @@ class AdminContentController extends Controller
         }
 
         $currentSlide['alt'] = $request->input('fields.alt', '');
-        $currentSlide['position'] = $request->input('fields.position', 'center') ?: 'center';
         $currentSlide['status'] = $status;
         $currentSlide['content'] = $content;
 

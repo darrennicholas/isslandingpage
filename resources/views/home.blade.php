@@ -154,7 +154,7 @@
                 <p class="text-[10px] font-bold uppercase tracking-[0.18em] text-[#1B84A3]">{{ $distribution['eyebrow'] }}</p>
             </div>
             <h2 id="distribution-title" class="mt-6 max-w-[780px] font-serif text-[2.15rem] font-medium leading-[1.08] tracking-[-0.02em] text-[#0A303E] sm:text-[3rem] lg:text-[3.05rem]">
-                {{ $distribution['title_line_1'] }}@if (! empty($distribution['title_line_2']))<br class="hidden sm:block"> {{ $distribution['title_line_2'] }}@endif
+                {{ $distribution['title_line_1'] }}
             </h2>
 
             <div class="mt-10 grid gap-12 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)] lg:gap-20">

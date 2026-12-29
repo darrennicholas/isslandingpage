@@ -95,8 +95,7 @@ return [
             'defaults' => [
                 'status' => 'published',
                 'eyebrow' => 'Distribusi Nasional',
-                'title_line_1' => 'Menjangkau fasilitas kesehatan',
-                'title_line_2' => 'di seluruh nusantara',
+                'title_line_1' => 'Menjangkau fasilitas kesehatan di seluruh nusantara',
                 'map_image' => 'images/indonesia-map-soft.svg',
                 'stat_1_value' => '18',
                 'stat_1_suffix' => '',
@@ -126,8 +125,7 @@ return [
             'fields' => [
                 ['name' => 'status', 'label' => 'Status publikasi', 'type' => 'select', 'options' => ['published' => 'Published', 'draft' => 'Draft'], 'rules' => ['required', 'in:published,draft']],
                 ['name' => 'eyebrow', 'label' => 'Teks kecil di atas judul', 'type' => 'text', 'rules' => ['nullable', 'string', 'max:80']],
-                ['name' => 'title_line_1', 'label' => 'Judul baris 1', 'type' => 'text', 'rules' => ['required', 'string', 'max:120']],
-                ['name' => 'title_line_2', 'label' => 'Judul baris 2', 'type' => 'text', 'rules' => ['nullable', 'string', 'max:120']],
+                ['name' => 'title_line_1', 'label' => 'Judul Bagian / Headline', 'type' => 'text', 'rules' => ['required', 'string', 'max:160']],
                 ['name' => 'map_image', 'label' => 'Gambar peta', 'type' => 'image', 'rules' => ['nullable', 'file', 'mimes:jpg,jpeg,png,webp', 'max:4096']],
                 ['name' => 'map_alt', 'label' => 'Alt text peta', 'type' => 'text', 'rules' => ['nullable', 'string', 'max:160']],
                 ['name' => 'stat_1_value', 'label' => 'Angka 1', 'type' => 'text', 'rules' => ['required', 'string', 'max:10']],

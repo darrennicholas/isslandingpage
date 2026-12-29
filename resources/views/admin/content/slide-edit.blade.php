@@ -9,7 +9,7 @@
             $headlineValue = collect([1, 2, 3, 4])->map(fn ($line) => trim((string) ($data["heading_line_{$line}"] ?? '')))->filter()->implode("\n");
         }
         $imagePath = $currentSlide['image'] ?? '';
-        $position = old('fields.position', $currentSlide['position'] ?? 'center');
+        $position = $currentSlide['position'] ?? 'center';
         $position = in_array($position, ['left', 'justify', 'right', 'center'], true) ? $position : 'center';
         $positionCss = match ($position) { 'left' => 'left center', 'right' => 'right center', 'justify' => 'center center', default => 'center' };
         $status = old('fields.status', $currentSlide['status'] ?? 'draft');
@@ -62,16 +62,6 @@
                         <label for="slide-alt" class="block text-[12px] font-bold text-[#21362D]">{{ __('Alt text gambar') }}</label>
                         <input id="slide-alt" type="text" name="fields[alt]" value="{{ old('fields.alt', $currentSlide['alt'] ?? '') }}" maxlength="160" class="mt-2 h-11 w-full rounded-[9px] border border-[#DDE7E1] bg-white px-3.5 text-sm text-[#21362D] focus:border-forest-500 focus:outline-none focus:ring-2 focus:ring-forest-500/10">
                         @error('fields.alt')<p class="mt-1.5 text-[10px] font-semibold text-red-600">{{ $message }}</p>@enderror
-                    </div>
-                    <div>
-                        <label for="slide-position" class="block text-[12px] font-bold text-[#21362D]">{{ __('Posisi gambar') }}</label>
-                        <select id="slide-position" name="fields[position]" data-preview-position class="mt-2 h-11 w-full rounded-[9px] border border-forest-300 bg-forest-50 px-3.5 text-sm font-semibold text-forest-900 focus:border-forest-500 focus:outline-none focus:ring-2 focus:ring-forest-500/20">
-                            @foreach (['left' => 'Align Left', 'justify' => 'Justify', 'right' => 'Align Right', 'center' => 'Center'] as $option => $label)
-                                <option value="{{ $option }}" @selected($position === $option)>{{ $label }}</option>
-                            @endforeach
-                        </select>
-                        <p class="mt-1.5 text-[10px] leading-4 text-[#8C9B94]">{{ __('Pilih posisi fokus gambar banner.') }}</p>
-                        @error('fields.position')<p class="mt-1.5 text-[10px] font-semibold text-red-600">{{ $message }}</p>@enderror
                     </div>
                     <div>
                         <label for="slide-image" class="block text-[12px] font-bold text-[#21362D]">{{ __('Ganti gambar banner') }}</label>
@@ -164,10 +154,6 @@
                 const alignment = event.target.value;
                 document.querySelector('[data-preview-copy]').style.textAlign = alignment;
                 document.querySelector('[data-preview-buttons]').style.justifyContent = { left: 'flex-start', center: 'center', right: 'flex-end' }[alignment];
-            });
-            slideForm?.querySelector('[data-preview-position]')?.addEventListener('change', (event) => {
-                const positions = { left: 'left center', right: 'right center', justify: 'center center', center: 'center' };
-                document.querySelector('[data-preview-image]').style.objectPosition = positions[event.target.value] || 'center';
             });
             slideForm?.querySelector('[data-preview-file]')?.addEventListener('change', (event) => {
                 const file = event.target.files[0];

@@ -111,14 +111,13 @@ class LandingCmsFullSyncTest extends TestCase
         $this->putSection('home.distribution', [
             'eyebrow' => 'SYNC-DIST-EYEBROW',
             'title_line_1' => 'SYNC-DIST-TITLE-1',
-            'title_line_2' => 'SYNC-DIST-TITLE-2',
             'paragraph' => 'SYNC-DIST-PARAGRAPH',
             'stat_1_label' => 'SYNC-DIST-STAT',
         ], [
             'points' => [['name' => 'SYNC-DIST-CITY', 'count' => 7, 'left' => 50, 'top' => 50, 'active' => 1]],
         ]);
         $this->assertSees('/', [
-            'SYNC-DIST-EYEBROW', 'SYNC-DIST-TITLE-1', 'SYNC-DIST-TITLE-2', 'SYNC-DIST-PARAGRAPH', 'SYNC-DIST-STAT', 'SYNC-DIST-CITY',
+            'SYNC-DIST-EYEBROW', 'SYNC-DIST-TITLE-1', 'SYNC-DIST-PARAGRAPH', 'SYNC-DIST-STAT', 'SYNC-DIST-CITY',
         ]);
 
         $this->actingAs($admin)->put('/admin/konten/home.categories/1', [

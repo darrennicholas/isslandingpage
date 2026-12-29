@@ -78,17 +78,10 @@
                             @error('fields.eyebrow')<p class="mt-1.5 text-[10px] font-semibold text-red-600">{{ $message }}</p>@enderror
                         </div>
 
-                        <div class="grid gap-4 sm:grid-cols-2">
-                            <div>
-                                <label for="field-title-1" class="block text-[12px] font-bold text-[#21362D]">{{ __('Judul Bagian / Headline') }} <span class="text-red-500">*</span></label>
-                                <input id="field-title-1" type="text" name="fields[title_line_1]" value="{{ old('fields.title_line_1', $data['title_line_1'] ?? '') }}" data-preview-target="title_line_1" class="mt-2 h-11 w-full rounded-[9px] border border-[#DDE7E1] bg-white px-3.5 text-sm text-[#21362D] focus:border-forest-500 focus:outline-none focus:ring-2 focus:ring-forest-500/10">
-                                @error('fields.title_line_1')<p class="mt-1.5 text-[10px] font-semibold text-red-600">{{ $message }}</p>@enderror
-                            </div>
-                            <div>
-                                <label for="field-title-2" class="block text-[12px] font-bold text-[#21362D]">{{ __('Subjudul') }}</label>
-                                <input id="field-title-2" type="text" name="fields[title_line_2]" value="{{ old('fields.title_line_2', $data['title_line_2'] ?? '') }}" data-preview-target="title_line_2" class="mt-2 h-11 w-full rounded-[9px] border border-[#DDE7E1] bg-white px-3.5 text-sm text-[#21362D] focus:border-forest-500 focus:outline-none focus:ring-2 focus:ring-forest-500/10">
-                                @error('fields.title_line_2')<p class="mt-1.5 text-[10px] font-semibold text-red-600">{{ $message }}</p>@enderror
-                            </div>
+                        <div>
+                            <label for="field-title-1" class="block text-[12px] font-bold text-[#21362D]">{{ __('Judul Bagian / Headline') }} <span class="text-red-500">*</span></label>
+                            <input id="field-title-1" type="text" name="fields[title_line_1]" value="{{ old('fields.title_line_1', $data['title_line_1'] ?? '') }}" data-preview-target="title_line_1" class="mt-2 h-11 w-full rounded-[9px] border border-[#DDE7E1] bg-white px-3.5 text-sm text-[#21362D] focus:border-forest-500 focus:outline-none focus:ring-2 focus:ring-forest-500/10">
+                            @error('fields.title_line_1')<p class="mt-1.5 text-[10px] font-semibold text-red-600">{{ $message }}</p>@enderror
                         </div>
 
                         <div>
@@ -255,11 +248,6 @@
                     <div class="mt-4 rounded-[10px] border border-[#E1E8E3] bg-white p-4" data-preview-surface>
                         <p class="text-[9px] font-bold uppercase tracking-[0.14em] text-forest-600" data-preview-output="eyebrow">{{ $data['eyebrow'] ?? '' }}</p>
                         <p class="mt-2 font-serif text-[17px] font-semibold leading-tight text-forest-950" data-preview-output="title_line_1">{{ $data['title_line_1'] ?? '' }}</p>
-                        @if (! empty($data['title_line_2']))
-                            <p class="font-serif text-[17px] font-semibold leading-tight text-forest-950" data-preview-output="title_line_2">{{ $data['title_line_2'] }}</p>
-                        @else
-                            <p class="hidden font-serif text-[17px] font-semibold leading-tight text-forest-950" data-preview-output="title_line_2"></p>
-                        @endif
                         <p class="mt-3 text-[10px] leading-5 text-[#7B8A83]" data-preview-output="paragraph">{{ $data['paragraph'] ?? '' }}</p>
 
                         <div class="relative mt-4 h-[140px] w-full overflow-hidden rounded-[7px] border border-[#E1E8E3] bg-white" data-map-preview>

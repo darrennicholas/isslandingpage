@@ -971,6 +971,17 @@ class AdminContentTest extends TestCase
         $this->get('/')
             ->assertOk()
             ->assertSee('alt="SYNC-SLIDE-ALT"', false);
+
+        $this->actingAs($admin)
+            ->get('/admin/konten/home.hero')
+            ->assertOk()
+            ->assertDontSee('Posisi gambar');
+
+        $this->actingAs($admin)
+            ->get('/admin/konten/home.hero/slide/1/edit')
+            ->assertOk()
+            ->assertDontSee('Posisi gambar')
+            ->assertDontSee('fields[position]', false);
     }
 
     public function test_contact_reach_and_info_share_contact_details(): void
@@ -1123,6 +1134,61 @@ class AdminContentTest extends TestCase
             ->assertDontSee('https://maps.google.com/?q=draft', false);
     }
 
+    public function test_distribution_uses_single_headline_and_merges_legacy_subtitle(): void
+    {
+        $admin = User::factory()->admin()->create();
+
+        CmsSection::query()->updateOrCreate(
+            ['key' => 'home.distribution'],
+            ['data' => [
+                'status' => 'published',
+                'eyebrow' => 'Distribusi Nasional',
+                'title_line_1' => 'Menjangkau fasilitas kesehatan',
+                'title_line_2' => 'di seluruh nusantara',
+                'paragraph' => 'Paragraf distribusi',
+                'points' => [['name' => 'Jakarta', 'count' => 42, 'left' => 32, 'top' => 62, 'active' => true]],
+            ]],
+        );
+
+        $this->get('/')
+            ->assertOk()
+            ->assertSee('Menjangkau fasilitas kesehatan di seluruh nusantara');
+
+        $this->actingAs($admin)
+            ->get('/admin/konten/home.distribution')
+            ->assertOk()
+            ->assertSee('Menjangkau fasilitas kesehatan di seluruh nusantara')
+            ->assertDontSee('Subjudul')
+            ->assertDontSee('fields[title_line_2]', false);
+
+        $this->actingAs($admin)->put('/admin/konten/home.distribution', [
+            'fields' => [
+                'status' => 'published',
+                'eyebrow' => 'Distribusi Nasional',
+                'title_line_1' => 'Headline Tunggal Uji',
+                'paragraph' => 'Paragraf distribusi',
+                'map_alt' => 'Peta',
+                'stat_1_value' => '18',
+                'stat_1_suffix' => '',
+                'stat_1_label' => 'provinsi terlayani',
+                'stat_2_value' => '250',
+                'stat_2_suffix' => '+',
+                'stat_2_label' => 'fasilitas mitra',
+                'stat_3_value' => '98',
+                'stat_3_suffix' => '%',
+                'stat_3_label' => 'pengiriman tepat waktu',
+                'stat_4_value' => '24',
+                'stat_4_suffix' => '',
+                'stat_4_label' => 'jam respons teknis',
+            ],
+            'points' => [['name' => 'Jakarta', 'count' => 42, 'left' => 50, 'top' => 50, 'active' => 1]],
+        ])->assertSessionHasNoErrors();
+
+        $stored = CmsSection::contentFor('home.distribution', 'id');
+        $this->assertSame('Headline Tunggal Uji', $stored['title_line_1']);
+        $this->assertArrayNotHasKey('title_line_2', $stored);
+    }
+
     public function test_stats_and_distribution_editors_have_single_locale_switcher(): void
     {
         $admin = User::factory()->admin()->create();
@@ -1253,5 +1319,18 @@ class AdminContentTest extends TestCase
             'storage/cms/original-banner.jpg',
             CmsSection::query()->where('key', 'contact.page')->firstOrFail()->data['banner_image'],
         );
+    }
+
+    public function test_comparison_edit_uses_centered_contained_feature_images(): void
+    {
+        $admin = User::factory()->admin()->create();
+
+        $this->actingAs($admin)
+            ->get('/admin/konten/product-comparison/1/edit')
+            ->assertOk()
+            ->assertSee('Key Features')
+            ->assertSee('aspect-[16/10]', false)
+            ->assertSee('object-contain object-center', false)
+            ->assertDontSee('h-28 place-items-center', false);
     }
 }
