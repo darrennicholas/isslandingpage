@@ -14,6 +14,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Lora:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 
     @vite(['resources/css/app.css', 'resources/js/app.js'])
+    @stack('styles')
 </head>
 <body class="admin-shell h-[100svh] overflow-hidden bg-[#F5F8F6] font-sans text-[#21362D] antialiased">
     <div class="flex h-full">
@@ -475,6 +476,7 @@
         });
     </script>
 
+    @stack('scripts')
     @include('partials.admin-global-feedback')
 </body>
 </html>

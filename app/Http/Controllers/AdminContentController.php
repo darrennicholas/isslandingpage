@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\CmsSection;
 use App\Rules\SafeUrl;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
@@ -512,6 +513,40 @@ class AdminContentController extends Controller
             'missionItems' => $missionItems,
             'missionRecord' => $missionRecord,
         ]);
+    }
+
+    /**
+     * Deactivate the milestones section from the landing page.
+     */
+    public function deactivateMilestones(): RedirectResponse
+    {
+        $section = 'about.milestones';
+        $this->sectionConfig($section);
+
+        $data = $this->content($section);
+        $data['status'] = 'inactive';
+        $this->saveSection($section, $data);
+
+        return redirect()
+            ->route('admin.content.edit', ['section' => $section])
+            ->with('status', __('Tonggak Sejarah dinonaktifkan dan disembunyikan dari landing page.'));
+    }
+
+    /**
+     * Activate the milestones section again on the landing page.
+     */
+    public function activateMilestones(): RedirectResponse
+    {
+        $section = 'about.milestones';
+        $this->sectionConfig($section);
+
+        $data = $this->content($section);
+        $data['status'] = 'published';
+        $this->saveSection($section, $data);
+
+        return redirect()
+            ->route('admin.content.edit', ['section' => $section])
+            ->with('status', __('Tonggak Sejarah berhasil diaktifkan kembali.'));
     }
 
     /**
@@ -1309,7 +1344,8 @@ class AdminContentController extends Controller
             'item.location' => ['nullable', 'string', 'max:160'],
             'item.topic' => ['nullable', 'string', 'max:120'],
             'item.lead' => ['nullable', 'string', 'max:500'],
-            'item.body' => ['nullable', 'string', 'max:20000'],
+            'item.body' => ['nullable', 'string', 'max:100000'],
+            'item.image_alt' => ['nullable', 'string', 'max:160'],
             'item.status' => ['required', Rule::in(['published', 'draft'])],
             'item_image' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:4096'],
         ], [], [
@@ -1325,6 +1361,7 @@ class AdminContentController extends Controller
             'item.topic' => 'Topik',
             'item.lead' => 'Paragraf pembuka',
             'item.body' => 'Isi publikasi',
+            'item.image_alt' => 'Alt text gambar sampul',
             'item.status' => 'Status publikasi',
             'item_image' => 'Gambar sampul',
         ]);
@@ -1344,7 +1381,7 @@ class AdminContentController extends Controller
      */
     private function publicationData(Request $request): array
     {
-        $body = preg_split('/\r\n\r\n|\n\n|\r\r/', trim((string) $request->input('item.body', ''))) ?: [];
+        $body = trim((string) $request->input('item.body', ''));
 
         return [
             'type' => (string) $request->input('item.type'),
@@ -1359,9 +1396,28 @@ class AdminContentController extends Controller
             'location' => (string) $request->input('item.location', ''),
             'topic' => (string) $request->input('item.topic', ''),
             'lead' => (string) $request->input('item.lead', ''),
-            'body' => collect($body)->map(fn (string $paragraph): string => trim($paragraph))->filter()->values()->all(),
+            'image_alt' => (string) $request->input('item.image_alt', ''),
+            'body' => $body === '' ? '' : CmsSection::sanitizeArticleHtml($body),
             'status' => (string) $request->input('item.status'),
         ];
+    }
+
+    /**
+     * Upload an image inserted into rich text publication content.
+     */
+    public function storePublicationImage(Request $request): JsonResponse
+    {
+        $request->validate([
+            'image' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:4096'],
+        ], [], [
+            'image' => 'Gambar artikel',
+        ]);
+
+        $path = $request->file('image')->store('cms', 'public');
+
+        return response()->json([
+            'url' => '/storage/'.$path,
+        ]);
     }
 
     /**

@@ -183,6 +183,11 @@ class LandingCmsFullSyncTest extends TestCase
             'SYNC-MK-EB', 'SYNC-MK-TITLE', 'SYNC-MK-P1', 'SYNC-MK-P3', 'SYNC-MK-ALT',
         ]);
 
+        $this->putSection('about.mkcells', ['status' => 'published', 'title' => 'SYNC-MK-TITLE', 'text_alignment' => 'justify']);
+        $this->assertSees('/tentang-kami', ['SYNC-MK-TITLE', 'about-align-justify', 'text-justify']);
+        $this->putSection('about.mkcells', ['status' => 'published', 'title' => 'SYNC-MK-TITLE', 'text_alignment' => 'center']);
+        $this->assertSees('/tentang-kami', ['about-align-center', 'text-center']);
+
         $this->putSection('about.vision', ['eyebrow' => 'SYNC-VISION-EB', 'title' => 'SYNC-VISION-TITLE', 'text' => 'SYNC-VISION-TEXT']);
         $this->putSection('about.missions', ['eyebrow' => 'SYNC-MISSION-EB', 'title' => 'SYNC-MISSION-TITLE']);
         $this->assertSees('/tentang-kami', ['SYNC-VISION-EB', 'SYNC-VISION-TEXT', 'SYNC-MISSION-EB', 'SYNC-MISSION-TITLE']);
@@ -365,15 +370,15 @@ class LandingCmsFullSyncTest extends TestCase
                 'type' => 'berita', 'tag' => 'SYNC-PUB-TAG', 'title' => 'SYNC-PUB-ITEM-TITLE', 'slug' => 'sync-pub-item',
                 'subtitle' => 'SYNC-PUB-SUBTITLE', 'excerpt' => 'SYNC-PUB-EXCERPT', 'date' => '18 Desember 2026',
                 'event_date' => '19 Desember 2026', 'location' => 'SYNC-PUB-LOCATION', 'topic' => 'SYNC-PUB-TOPIC',
-                'lead' => 'SYNC-PUB-LEAD', 'body' => 'SYNC-PUB-BODY', 'status' => 'published',
+                'lead' => 'SYNC-PUB-LEAD', 'image_alt' => 'SYNC-PUB-IMAGE-ALT', 'body' => 'SYNC-PUB-BODY', 'status' => 'published',
             ],
             'item_image' => UploadedFile::fake()->image('news.jpg'),
         ])->assertSessionHasNoErrors();
 
-        $this->assertSees('/berita', ['SYNC-PUB-ITEM-TITLE', 'SYNC-PUB-EXCERPT', 'SYNC-PUB-TAG']);
+        $this->assertSees('/berita', ['SYNC-PUB-ITEM-TITLE', 'SYNC-PUB-EXCERPT', 'SYNC-PUB-TAG', 'alt="SYNC-PUB-IMAGE-ALT"']);
         $this->assertSees('/berita/sync-pub-item', [
             'SYNC-PUB-ITEM-TITLE', 'SYNC-PUB-SUBTITLE', 'SYNC-PUB-TAG', 'SYNC-PUB-LEAD', 'SYNC-PUB-BODY',
-            'SYNC-PUB-LOCATION', '19 Desember 2026', 'SYNC-PUB-TOPIC',
+            'SYNC-PUB-LOCATION', '19 Desember 2026', 'SYNC-PUB-TOPIC', 'alt="SYNC-PUB-IMAGE-ALT"',
         ]);
 
         $publication = collect(CmsSection::publicationItems(CmsSection::contentFor('news.publications', 'id')))->firstWhere('slug', 'sync-pub-item');
@@ -753,6 +758,78 @@ class LandingCmsFullSyncTest extends TestCase
             ->assertOk()
             ->assertSee('data-product-filter="rapid"', false)
             ->assertDontSee('data-product-filter="rapid-baru"', false);
+    }
+
+    public function test_publication_rich_text_and_embedded_image_are_sanitized_and_rendered(): void
+    {
+        Storage::fake('public');
+        $admin = User::factory()->admin()->create();
+
+        $uploadResponse = $this->actingAs($admin)->postJson('/admin/konten/publications/image', [
+            'image' => UploadedFile::fake()->image('inline.jpg'),
+        ]);
+
+        $uploadResponse->assertOk()->assertJsonStructure(['url']);
+        $imageUrl = (string) $uploadResponse->json('url');
+        $this->assertStringStartsWith('/storage/cms/', $imageUrl);
+        Storage::disk('public')->assertExists(substr($imageUrl, strlen('/storage/')));
+
+        $body = '<h2>Subjudul Artikel</h2>'
+            .'<p>Teks <strong>tebal</strong> dan <em>miring</em>.</p>'
+            .'<p><span style="font-size: 12px;">Ukuran dua belas</span></p>'
+            .'<p><img src="'.$imageUrl.'" alt="Gambar Isi"></p>'
+            .'<script>alert(1)</script>'
+            .'<p><a href="javascript:alert(1)">link</a></p>';
+
+        $this->actingAs($admin)->post('/admin/konten/publications', [
+            'item' => [
+                'type' => 'artikel',
+                'title' => 'Rich Article',
+                'slug' => 'rich-article',
+                'tag' => 'Artikel',
+                'date' => '18 Desember 2026',
+                'image_alt' => 'ALT-RICH-COVER',
+                'body' => $body,
+                'status' => 'published',
+            ],
+            'item_image' => UploadedFile::fake()->image('cover.jpg'),
+        ])->assertSessionHasNoErrors();
+
+        $publication = collect(CmsSection::publicationItems(CmsSection::contentFor('news.publications', 'id')))
+            ->firstWhere('slug', 'rich-article');
+        $this->assertNotNull($publication);
+        $this->assertStringContainsString('<h2>Subjudul Artikel</h2>', $publication['body']);
+        $this->assertStringNotContainsString('alert(1)', $publication['body']);
+
+        $this->assertSees('/berita/rich-article', [
+            'Subjudul Artikel', 'Teks', 'tebal', 'miring', 'Ukuran dua belas', 'font-size: 12px',
+            'alt="ALT-RICH-COVER"', 'alt="Gambar Isi"', 'src="'.$imageUrl.'"', 'article-content',
+        ]);
+        $this->withSession(['locale' => 'id'])->get('/berita/rich-article')
+            ->assertOk()
+            ->assertDontSee('alert(1)', false)
+            ->assertDontSee('<script>alert(1)</script>', false)
+            ->assertDontSee('javascript:alert(1)', false);
+
+        $this->actingAs($admin)
+            ->get("/admin/konten/publications/{$publication['id']}/edit")
+            ->assertOk()
+            ->assertSee('Alt Text Gambar Sampul')
+            ->assertSee('item[image_alt]', false)
+            ->assertSee('publication-body-editor', false)
+            ->assertSee('publication-body-toolbar', false)
+            ->assertSee('data-quill-size', false)
+            ->assertSee('data-quill-align', false)
+            ->assertSee('data-quill-image', false)
+            ->assertSee('quill.snow.css', false)
+            ->assertSee('quill.js', false);
+
+        $this->actingAs($admin)
+            ->get('/admin/konten/publications/create')
+            ->assertOk()
+            ->assertSee('item[image_alt]', false)
+            ->assertSee('publication-body-editor', false)
+            ->assertSee('publication-body-toolbar', false);
     }
 
     public function test_publication_slug_change_removes_old_slug_and_old_slug_is_reusable(): void

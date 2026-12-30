@@ -12,6 +12,15 @@
         $aboutVision = \App\Models\CmsSection::content('about.vision');
         $aboutMissions = \App\Models\CmsSection::content('about.missions');
         $missionItems = collect(\App\Models\CmsSection::missionItems($aboutMissions))->where('status', 'published');
+        $mkcellsAlignment = in_array($aboutMkcells['text_alignment'] ?? 'right', ['left', 'center', 'right', 'justify'], true)
+            ? $aboutMkcells['text_alignment']
+            : 'right';
+        $mkcellsAlignmentClass = match ($mkcellsAlignment) {
+            'center' => 'text-center',
+            'right' => 'text-right',
+            'justify' => 'text-justify',
+            default => 'text-left',
+        };
     @endphp
     {{-- Hero --}}
     @if (($aboutHero['status'] ?? 'published') === 'published')
@@ -110,9 +119,9 @@
                     >
                 @endif
 
-                <div class="ml-auto w-full max-w-[629px]">
-                    <p class="text-right text-[10px] font-bold uppercase tracking-[0.18em] text-[#1B84A3]">{{ $aboutMkcells['eyebrow'] }}</p>
-                    <h2 id="mkcells-title" class="mt-2 text-right font-serif text-[2rem] font-medium leading-[1.15] text-[#0A303E] sm:text-[2.35rem]">
+                <div class="ml-auto w-full max-w-[629px] {{ $mkcellsAlignmentClass }} about-align-{{ $mkcellsAlignment }}">
+                    <p class="text-[10px] font-bold uppercase tracking-[0.18em] text-[#1B84A3]">{{ $aboutMkcells['eyebrow'] }}</p>
+                    <h2 id="mkcells-title" class="mt-2 font-serif text-[2rem] font-medium leading-[1.15] text-[#0A303E] sm:text-[2.35rem]">
                         {{ $aboutMkcells['title'] }}
                     </h2>
                     <div class="mt-4 space-y-3 text-sm leading-6 text-[#5B6B70]">

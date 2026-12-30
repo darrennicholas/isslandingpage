@@ -658,11 +658,240 @@ class CmsSection extends Model
                 'location' => $item['location'] ?? '',
                 'topic' => $item['topic'] ?? '',
                 'image' => $item['image'] ?? '',
+                'image_alt' => (string) ($item['image_alt'] ?? ''),
                 'lead' => $item['lead'] ?? '',
-                'body' => is_array($item['body'] ?? null) ? array_values($item['body']) : [],
+                'body' => is_array($item['body'] ?? null)
+                    ? array_values($item['body'])
+                    : (string) ($item['body'] ?? ''),
                 'status' => $item['status'] ?? 'published',
             ])
             ->all();
+    }
+
+    /**
+     * Convert publication body (legacy paragraph array or rich HTML) to safe HTML.
+     */
+    public static function publicationBodyHtml(array|string $body): string
+    {
+        if (is_array($body)) {
+            return collect($body)
+                ->map(function ($paragraph): string {
+                    $escaped = htmlspecialchars((string) $paragraph, ENT_QUOTES, 'UTF-8');
+                    $formatted = preg_replace('/\*\*(.+?)\*\*/u', '<strong>$1</strong>', $escaped);
+
+                    return '<p>'.$formatted.'</p>';
+                })
+                ->implode('');
+        }
+
+        return static::sanitizeArticleHtml($body);
+    }
+
+    /**
+     * Sanitize rich text article HTML with a safe tag/attribute allowlist.
+     */
+    public static function sanitizeArticleHtml(string $html): string
+    {
+        $html = trim($html);
+
+        if ($html === '') {
+            return '';
+        }
+
+        if (! str_contains($html, '<')) {
+            $paragraphs = preg_split('/\r\n\r\n|\n\n|\r\r/', $html) ?: [];
+
+            return collect($paragraphs)
+                ->map(function (string $paragraph): string {
+                    $paragraph = trim($paragraph);
+
+                    if ($paragraph === '') {
+                        return '';
+                    }
+
+                    $escaped = htmlspecialchars($paragraph, ENT_QUOTES, 'UTF-8');
+                    $formatted = preg_replace('/\*\*(.+?)\*\*/u', '<strong>$1</strong>', $escaped);
+
+                    return '<p>'.nl2br($formatted, false).'</p>';
+                })
+                ->filter()
+                ->implode('');
+        }
+
+        if (! class_exists(\DOMDocument::class)) {
+            return nl2br(htmlspecialchars(strip_tags($html), ENT_QUOTES, 'UTF-8'));
+        }
+
+        $allowedTags = [
+            'p', 'br', 'strong', 'b', 'em', 'i', 'u', 's', 'ol', 'ul', 'li', 'span',
+            'h2', 'h3', 'h4', 'blockquote', 'a', 'img', 'figure', 'figcaption', 'hr', 'pre', 'code',
+        ];
+        $blockedTags = ['script', 'style', 'iframe', 'object', 'embed', 'form', 'input', 'button', 'textarea', 'select', 'meta', 'link'];
+        $classAllowedTags = ['p', 'h2', 'h3', 'h4', 'li', 'blockquote', 'span'];
+        $isSafeUrl = function (string $url): bool {
+            $url = trim($url);
+
+            if ($url === '' || str_starts_with($url, '//')) {
+                return false;
+            }
+
+            if (preg_match('/^(https?:\/\/|mailto:|tel:)/i', $url)) {
+                return true;
+            }
+
+            return str_starts_with($url, '/') || str_starts_with($url, '#');
+        };
+
+        $document = new \DOMDocument('1.0', 'UTF-8');
+        $previous = libxml_use_internal_errors(true);
+        $document->loadHTML('<?xml encoding="UTF-8"><div id="__article_root">'.$html.'</div>', LIBXML_HTML_NOIMPLIED | LIBXML_HTML_NODEFDTD);
+        libxml_clear_errors();
+        libxml_use_internal_errors($previous);
+
+        $xpath = new \DOMXPath($document);
+        $root = $xpath->query('//*[@id="__article_root"]')->item(0);
+
+        if (! $root instanceof \DOMElement) {
+            return '';
+        }
+
+        $sanitizeNode = function (\DOMNode $parent) use (&$sanitizeNode, $allowedTags, $blockedTags, $classAllowedTags, $isSafeUrl): void {
+            $children = [];
+
+            foreach ($parent->childNodes as $child) {
+                $children[] = $child;
+            }
+
+            foreach ($children as $child) {
+                if ($child instanceof \DOMComment) {
+                    $parent->removeChild($child);
+
+                    continue;
+                }
+
+                if (! $child instanceof \DOMElement) {
+                    continue;
+                }
+
+                $tag = strtolower($child->tagName);
+
+                if (in_array($tag, $blockedTags, true)) {
+                    $parent->removeChild($child);
+
+                    continue;
+                }
+
+                if (! in_array($tag, $allowedTags, true)) {
+                    $sanitizeNode($child);
+
+                    while ($child->firstChild) {
+                        $parent->insertBefore($child->firstChild, $child);
+                    }
+
+                    $parent->removeChild($child);
+
+                    continue;
+                }
+
+                $attributes = [];
+
+                foreach ($child->attributes as $attribute) {
+                    $attributes[] = $attribute->name;
+                }
+
+                $safeHref = '';
+                $safeSrc = '';
+
+                foreach ($attributes as $attributeName) {
+                    $name = strtolower($attributeName);
+                    $value = (string) $child->getAttribute($attributeName);
+
+                    if ($name === 'class' && in_array($tag, $classAllowedTags, true)) {
+                        $classes = collect(preg_split('/\s+/', $value) ?: [])
+                            ->filter(fn (string $class): bool => preg_match('/^ql-(align-(left|center|right|justify)|indent-[1-8]|direction-[rtl])$/', $class) === 1)
+                            ->unique()
+                            ->values();
+                        $child->removeAttribute($attributeName);
+
+                        if ($classes->isNotEmpty()) {
+                            $child->setAttribute('class', $classes->implode(' '));
+                        }
+
+                        continue;
+                    }
+
+                    if ($name === 'style' && in_array($tag, $classAllowedTags, true)) {
+                        $child->removeAttribute($attributeName);
+
+                        if (preg_match('/^\s*font-size:\s*(\d{1,2})px;?\s*$/i', $value, $sizeMatch) === 1
+                            && in_array($sizeMatch[1], ['12', '14', '16', '18', '20', '24'], true)) {
+                            $child->setAttribute('style', 'font-size: '.$sizeMatch[1].'px;');
+                        }
+
+                        continue;
+                    }
+
+                    $keep = match ($tag) {
+                        'a' => in_array($name, ['href', 'title'], true),
+                        'img' => in_array($name, ['src', 'alt', 'title', 'width', 'height'], true),
+                        'li' => $name === 'data-list',
+                        default => false,
+                    };
+
+                    if (! $keep) {
+                        $child->removeAttribute($attributeName);
+
+                        continue;
+                    }
+
+                    if ($name === 'href') {
+                        if (! $isSafeUrl($value)) {
+                            $child->removeAttribute($attributeName);
+
+                            continue;
+                        }
+
+                        $safeHref = $value;
+                    }
+
+                    if ($name === 'src') {
+                        if (! $isSafeUrl($value)) {
+                            $child->removeAttribute($attributeName);
+
+                            continue;
+                        }
+
+                        $safeSrc = $value;
+                    }
+
+                    if (in_array($tag, ['img'], true) && in_array($name, ['width', 'height'], true) && ! ctype_digit($value)) {
+                        $child->removeAttribute($attributeName);
+                    }
+                }
+
+                if ($tag === 'a' && $safeHref !== '') {
+                    $child->setAttribute('target', '_blank');
+                    $child->setAttribute('rel', 'noopener noreferrer');
+                }
+
+                if ($tag === 'img' && $safeSrc === '') {
+                    $parent->removeChild($child);
+
+                    continue;
+                }
+
+                $sanitizeNode($child);
+            }
+        };
+
+        $sanitizeNode($root);
+        $output = '';
+
+        foreach ($root->childNodes as $child) {
+            $output .= $document->saveHTML($child);
+        }
+
+        return trim($output);
     }
 
     /**

@@ -77,6 +77,8 @@
                         </div>
                     @endforeach
 
+                    @include('admin.content.partials.text-alignment-field', ['data' => $data, 'alignmentId' => 'field-about-mkcells-alignment'])
+
                     <div class="rounded-[9px] border border-[#E1E8E3] bg-[#FAFCFB] p-4">
                         <h3 class="text-[11px] font-extrabold text-forest-950">{{ __('Logo Produk') }}</h3>
                         <div class="mt-3 flex flex-col gap-4 sm:flex-row sm:items-center">

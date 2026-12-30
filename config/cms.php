@@ -599,6 +599,7 @@ return [
                 'paragraph_3' => 'Dengan mengutamakan kualitas produk, keselamatan pasien, dan dukungan terhadap kebutuhan fasilitas pelayanan kesehatan, MKCELLS berupaya menjadi bagian dari perkembangan teknologi dan pelayanan kesehatan di Indonesia.',
                 'logo_image' => 'images/mkcells-logo.png',
                 'logo_alt' => 'MKCELLS',
+                'text_alignment' => 'right',
             ],
             'fields' => [
                 ['name' => 'status', 'label' => 'Status publikasi', 'type' => 'select', 'options' => ['published' => 'Published', 'draft' => 'Draft'], 'rules' => ['required', 'in:published,draft']],
@@ -609,6 +610,7 @@ return [
                 ['name' => 'paragraph_3', 'label' => 'Paragraf 3', 'type' => 'textarea', 'rules' => ['nullable', 'string', 'max:1000']],
                 ['name' => 'logo_image', 'label' => 'Logo produk', 'type' => 'image', 'rules' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:4096']],
                 ['name' => 'logo_alt', 'label' => 'Alt text logo', 'type' => 'text', 'rules' => ['nullable', 'string', 'max:160']],
+                ['name' => 'text_alignment', 'label' => 'Perataan teks', 'type' => 'text', 'rules' => ['nullable', 'in:left,center,right,justify']],
             ],
         ],
 

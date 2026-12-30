@@ -13,7 +13,7 @@
     {{-- Hero --}}
     <header class="relative isolate bg-white">
         <div class="relative h-[300px] w-full overflow-hidden sm:h-[380px] lg:h-[440px]">
-            <img src="{{ asset($publication['image']) }}" alt="" class="absolute inset-0 h-full w-full object-cover object-center">
+            <img src="{{ asset($publication['image']) }}" alt="{{ __($publication['image_alt'] ?: $publication['title']) }}" class="absolute inset-0 h-full w-full object-cover object-center">
             <div class="absolute inset-0 bg-gradient-to-b from-white/0 via-white/10 to-white" aria-hidden="true"></div>
             <div class="pointer-events-none absolute inset-x-0 bottom-0 h-1/2 bg-[radial-gradient(ellipse_60%_100%_at_50%_100%,#fff_0%,rgba(255,255,255,0.6)_50%,transparent_100%)]" aria-hidden="true"></div>
         </div>
@@ -46,10 +46,14 @@
 
                 <p class="max-w-[700px] font-serif text-[1.05rem] font-semibold leading-7 text-[#0A303E]">{{ __($publication['lead']) }}</p>
 
-                <div class="mt-5 max-w-[700px] space-y-4 text-[13.5px] leading-[1.9] text-[#5B6B70]">
-                    @foreach ($publication['body'] as $paragraph)
-                        <p>{!! preg_replace('/\*\*(.+?)\*\*/', '<strong class="font-semibold text-[#0A303E]">$1</strong>', e(__($paragraph))) !!}</p>
-                    @endforeach
+                <div class="article-content mt-5 max-w-[700px] space-y-4 text-[13.5px] leading-[1.9] text-[#5B6B70]">
+                    @if (is_array($publication['body'] ?? null))
+                        @foreach ($publication['body'] as $paragraph)
+                            <p>{!! preg_replace('/\*\*(.+?)\*\*/', '<strong class="font-semibold text-[#0A303E]">$1</strong>', e(__($paragraph))) !!}</p>
+                        @endforeach
+                    @elseif (trim((string) ($publication['body'] ?? '')) !== '')
+                        {!! \App\Models\CmsSection::sanitizeArticleHtml((string) $publication['body']) !!}
+                    @endif
                 </div>
             </article>
 

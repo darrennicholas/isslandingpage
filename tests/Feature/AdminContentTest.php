@@ -469,6 +469,82 @@ class AdminContentTest extends TestCase
             ->assertSee('2024');
     }
 
+    public function test_milestones_editor_has_deactivate_button_and_right_preview(): void
+    {
+        $admin = User::factory()->admin()->create();
+
+        $this->actingAs($admin)
+            ->get('/admin/konten/about.milestones')
+            ->assertOk()
+            ->assertSee('Nonaktifkan')
+            ->assertSee('data-cms-deactivate', false)
+            ->assertSee('milestone-deactivate-form', false)
+            ->assertSee('return confirm(', false)
+            ->assertSee('admin/konten/about.milestones/deactivate', false)
+            ->assertSee('Pratinjau Halaman')
+            ->assertDontSee('border border-[#DDE7E1] bg-white px-4 text-[11px] font-bold text-[#5F7068]', false);
+    }
+
+    public function test_milestones_can_be_deactivated_and_hidden_from_landing(): void
+    {
+        $admin = User::factory()->admin()->create();
+
+        $this->actingAs($admin)
+            ->put('/admin/konten/about.milestones', [
+                'fields' => [
+                    'status' => 'published',
+                    'eyebrow' => 'Tonggak Aktif',
+                    'milestone_1_year' => '2024',
+                    'milestone_1_text' => 'Tonggak Nonaktif Uji',
+                    'milestone_2_year' => '',
+                    'milestone_2_text' => '',
+                    'milestone_3_year' => '',
+                    'milestone_3_text' => '',
+                    'milestone_4_year' => '',
+                    'milestone_4_text' => '',
+                ],
+            ])
+            ->assertSessionHasNoErrors();
+
+        $this->get('/tentang-kami')->assertOk()->assertSee('Tonggak Nonaktif Uji');
+
+        $this->actingAs($admin)
+            ->post('/admin/konten/about.milestones/deactivate')
+            ->assertRedirect('/admin/konten/about.milestones')
+            ->assertSessionHas('status');
+
+        $this->assertSame('inactive', CmsSection::contentFor('about.milestones', 'id')['status']);
+        $this->assertSame('inactive', CmsSection::contentFor('about.milestones', 'en')['status']);
+
+        $this->get('/tentang-kami')
+            ->assertOk()
+            ->assertDontSee('Tonggak Nonaktif Uji')
+            ->assertDontSee('id="milestones-title"', false);
+
+        $this->actingAs($admin)
+            ->get('/admin/konten/about.milestones')
+            ->assertOk()
+            ->assertSee('Nonaktif')
+            ->assertSee('Aktifkan Kembali')
+            ->assertSee('data-cms-activate', false)
+            ->assertSee('milestone-activate-form', false);
+
+        $this->actingAs($admin)
+            ->post('/admin/konten/about.milestones/activate')
+            ->assertRedirect('/admin/konten/about.milestones')
+            ->assertSessionHas('status');
+
+        $this->assertSame('published', CmsSection::contentFor('about.milestones', 'id')['status']);
+        $this->assertSame('published', CmsSection::contentFor('about.milestones', 'en')['status']);
+        $this->get('/tentang-kami')->assertOk()->assertSee('Tonggak Nonaktif Uji');
+
+        $this->actingAs($admin)
+            ->get('/admin/konten/about.milestones')
+            ->assertOk()
+            ->assertSee('Nonaktifkan')
+            ->assertSee('data-cms-deactivate', false);
+    }
+
     public function test_draft_milestones_are_hidden(): void
     {
         $admin = User::factory()->admin()->create();
@@ -1496,6 +1572,32 @@ class AdminContentTest extends TestCase
             'storage/cms/original-banner.jpg',
             CmsSection::query()->where('key', 'contact.page')->firstOrFail()->data['banner_image'],
         );
+    }
+
+    public function test_only_about_product_profile_editor_has_text_alignment_control(): void
+    {
+        $admin = User::factory()->admin()->create();
+
+        $this->actingAs($admin)
+            ->get('/admin/konten/about.mkcells')
+            ->assertOk()
+            ->assertSee('Perataan Teks')
+            ->assertSee('fields[text_alignment]', false)
+            ->assertSee('value="justify"', false);
+
+        foreach (['about.company', 'about.profile', 'about.milestones'] as $section) {
+            $this->actingAs($admin)
+                ->get("/admin/konten/{$section}")
+                ->assertOk()
+                ->assertDontSee('Perataan Teks')
+                ->assertDontSee('fields[text_alignment]', false);
+        }
+
+        $this->actingAs($admin)
+            ->get('/admin/konten/visi-misi')
+            ->assertOk()
+            ->assertDontSee('Perataan Teks')
+            ->assertDontSee('fields[text_alignment]', false);
     }
 
     public function test_comparison_edit_uses_centered_contained_feature_images(): void

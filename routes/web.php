@@ -66,6 +66,7 @@ Route::prefix('admin')->name('admin.')->group(function () {
         Route::post('konten/product-comparison/{item}/move/{direction}', [AdminContentController::class, 'moveComparison'])->whereNumber('item')->whereIn('direction', ['up', 'down'])->name('content.comparison.move');
         Route::get('konten/publications', [AdminContentController::class, 'publicationIndex'])->name('content.publication.index');
         Route::get('konten/publications/create', [AdminContentController::class, 'createPublication'])->name('content.publication.create');
+        Route::post('konten/publications/image', [AdminContentController::class, 'storePublicationImage'])->name('content.publication.image.store');
         Route::post('konten/publications', [AdminContentController::class, 'storePublication'])->name('content.publication.store');
         Route::get('konten/publications/{item}/edit', [AdminContentController::class, 'editPublication'])->whereNumber('item')->name('content.publication.edit');
         Route::put('konten/publications/{item}', [AdminContentController::class, 'updatePublication'])->whereNumber('item')->name('content.publication.update');
@@ -83,6 +84,8 @@ Route::prefix('admin')->name('admin.')->group(function () {
         Route::get('konten/home.news/{item}/edit', [AdminContentController::class, 'editNews'])->name('content.news.edit');
         Route::put('konten/home.news/{item}', [AdminContentController::class, 'updateNews'])->name('content.news.update');
         Route::delete('konten/home.news/{item}', [AdminContentController::class, 'deleteNews'])->name('content.news.destroy');
+        Route::post('konten/about.milestones/deactivate', [AdminContentController::class, 'deactivateMilestones'])->name('content.milestone.deactivate');
+        Route::post('konten/about.milestones/activate', [AdminContentController::class, 'activateMilestones'])->name('content.milestone.activate');
         Route::get('konten/about.missions/create', [AdminContentController::class, 'createMission'])->name('content.mission.create');
         Route::post('konten/about.missions', [AdminContentController::class, 'storeMission'])->name('content.mission.store');
         Route::get('konten/about.missions/{item}/edit', [AdminContentController::class, 'editMission'])->name('content.mission.edit');

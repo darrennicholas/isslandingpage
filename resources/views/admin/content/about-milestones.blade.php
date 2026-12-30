@@ -88,8 +88,14 @@
                     <x-cms-status-actions
                         :status="$data['status'] ?? 'published'"
                         status-field="fields[status]"
-                        :cancel-url="route('admin.dashboard')"
-                        :preview-url="url('/tentang-kami')"
+                        :cancel-url="null"
+                        :preview-url="null"
+                        :deactivate-url="route('admin.content.milestone.deactivate')"
+                        :deactivate-form-id="'milestone-deactivate-form'"
+                        deactivate-label="Nonaktifkan"
+                        :activate-url="route('admin.content.milestone.activate')"
+                        :activate-form-id="'milestone-activate-form'"
+                        activate-label="Aktifkan Kembali"
                     />
                 </div>
             </section>
@@ -117,12 +123,27 @@
                 <div class="rounded-[11px] border border-[#E1E8E3] bg-white p-5 shadow-[0_2px_10px_-6px_rgba(11,51,39,0.15)]">
                     <h3 class="text-xs font-extrabold text-forest-950">{{ __('Informasi Konten') }}</h3>
                     <dl class="mt-3 divide-y divide-[#EEF3F0] border-y border-[#EEF3F0] text-[11px]">
-                        <div class="flex items-center justify-between gap-3 py-2.5"><dt class="text-[#8C9B94]">{{ __('Status') }}</dt><dd class="font-semibold text-forest-700">{{ ($data['status'] ?? 'published') === 'published' ? __('Published') : __('Draft') }}</dd></div>
+                        <div class="flex items-center justify-between gap-3 py-2.5">
+                            <dt class="text-[#8C9B94]">{{ __('Status') }}</dt>
+                            @php $milestoneStatus = $data['status'] ?? 'published'; @endphp
+                            <dd class="font-semibold {{ $milestoneStatus === 'inactive' ? 'text-amber-700' : 'text-forest-700' }}">{{ $milestoneStatus === 'published' ? __('Published') : ($milestoneStatus === 'inactive' ? __('Nonaktif') : __('Draft')) }}</dd>
+                        </div>
                         <div class="flex items-center justify-between gap-3 py-2.5"><dt class="text-[#8C9B94]">{{ __('Pembaruan terakhir') }}</dt><dd class="text-right font-semibold text-[#21362D]">{{ $record?->updated_at?->translatedFormat('d M Y, H:i') ?? __('Belum pernah') }}</dd></div>
                     </dl>
-                    <a href="{{ url('/tentang-kami') }}" target="_blank" rel="noopener noreferrer" class="mt-4 inline-flex items-center gap-2 text-[11px] font-bold text-forest-700 transition hover:text-forest-900">{{ __('Lihat halaman publik') }} <x-icon name="arrow-up-right" class="h-3.5 w-3.5" /></a>
+                    <a href="{{ url('/tentang-kami') }}" target="_blank" rel="noopener noreferrer" class="mt-4 inline-flex h-10 w-full items-center justify-center gap-2 rounded-[8px] border border-[#DDE7E1] bg-white px-4 text-[11px] font-bold text-forest-700 transition hover:bg-forest-50">
+                        <x-icon name="eye" class="h-3.5 w-3.5" />
+                        {{ __('Pratinjau Halaman') }}
+                    </a>
                 </div>
             </aside>
+        </form>
+
+        <form id="milestone-deactivate-form" method="POST" action="{{ route('admin.content.milestone.deactivate') }}" class="hidden" onsubmit="return confirm('{{ __('Nonaktifkan section ini? Section akan disembunyikan dari landing page.') }}')">
+            @csrf
+        </form>
+
+        <form id="milestone-activate-form" method="POST" action="{{ route('admin.content.milestone.activate') }}" class="hidden">
+            @csrf
         </form>
     </div>
 
