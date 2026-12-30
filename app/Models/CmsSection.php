@@ -984,20 +984,51 @@ class CmsSection extends Model
      */
     public static function serviceItems(array $data): array
     {
+        $defaultItems = collect(config('cms.sections', [])['products.services']['defaults']['items'] ?? [])
+            ->filter(fn ($item): bool => is_array($item))
+            ->keyBy('id');
+        $usedSlugs = [];
+
         return collect($data['items'] ?? [])
             ->filter(fn ($item): bool => is_array($item))
             ->values()
-            ->map(fn (array $item, int $index): array => [
-                ...$item,
-                'id' => (int) ($item['id'] ?? $index + 1),
-                'badge' => $item['badge'] ?? 'Layanan ISS',
-                'eyebrow' => $item['eyebrow'] ?? 'INTERSKALA',
-                'name' => $item['name'] ?? '',
-                'description' => $item['description'] ?? '',
-                'image' => $item['image'] ?? '',
-                'url' => $item['url'] ?? '/kontak',
-                'status' => $item['status'] ?? 'published',
-            ])
+            ->map(function (array $item, int $index) use ($defaultItems, &$usedSlugs): array {
+                $id = (int) ($item['id'] ?? $index + 1);
+                $defaults = $defaultItems->get($id, []);
+                $name = (string) ($item['name'] ?? '');
+                $baseSlug = trim((string) ($item['slug'] ?? ($defaults['slug'] ?? '')));
+                $baseSlug = $baseSlug !== '' ? $baseSlug : (Str::slug($name) ?: 'layanan-'.$id);
+                $slug = $baseSlug;
+                $suffix = 2;
+
+                while (in_array($slug, $usedSlugs, true)) {
+                    $slug = $baseSlug.'-'.$suffix++;
+                }
+
+                $usedSlugs[] = $slug;
+
+                return [
+                    ...$item,
+                    'id' => $id,
+                    'slug' => $slug,
+                    'badge' => $item['badge'] ?? 'Layanan ISS',
+                    'eyebrow' => $item['eyebrow'] ?? 'INTERSKALA',
+                    'name' => $name,
+                    'description' => $item['description'] ?? '',
+                    'detail_title' => (string) ($item['detail_title'] ?? ($defaults['detail_title'] ?? '')),
+                    'detail_type' => (string) ($item['detail_type'] ?? ($defaults['detail_type'] ?? '')),
+                    'detail_category' => (string) ($item['detail_category'] ?? ($defaults['detail_category'] ?? '')),
+                    'detail_provider' => (string) ($item['detail_provider'] ?? ($defaults['detail_provider'] ?? '')),
+                    'detail_description' => (string) ($item['detail_description'] ?? ($defaults['detail_description'] ?? '')),
+                    'detail_points' => (string) ($item['detail_points'] ?? ($defaults['detail_points'] ?? '')),
+                    'detail_about' => (string) ($item['detail_about'] ?? ($defaults['detail_about'] ?? '')),
+                    'related_services' => (string) ($item['related_services'] ?? ($defaults['related_services'] ?? '')),
+                    'detail_image' => (string) ($item['detail_image'] ?? ($defaults['detail_image'] ?? '')),
+                    'image' => $item['image'] ?? '',
+                    'url' => $item['url'] ?? '/kontak',
+                    'status' => $item['status'] ?? 'published',
+                ];
+            })
             ->all();
     }
 

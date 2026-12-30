@@ -163,6 +163,35 @@ Route::get('/produk/{slug}', function (string $slug) {
     return view('product-show', compact('product', 'relatedProducts', 'detailPage'));
 })->name('product.show');
 
+Route::get('/layanan/{slug}', function (string $slug) {
+    $detailPage = CmsSection::content('products.services');
+    abort_if(($detailPage['status'] ?? 'published') !== 'published', 404);
+
+    $services = collect(CmsSection::serviceItems($detailPage));
+    $service = $services->firstWhere('slug', $slug);
+
+    abort_if($service === null || ($service['status'] ?? 'published') !== 'published', 404);
+
+    $relatedServices = collect(preg_split('/[,\r\n]+/', (string) ($service['related_services'] ?? '')))
+        ->map(fn (string $relatedSlug): string => trim($relatedSlug))
+        ->filter(fn (string $relatedSlug): bool => $relatedSlug !== '' && $relatedSlug !== $slug)
+        ->unique()
+        ->map(fn (string $relatedSlug) => $services->firstWhere('slug', $relatedSlug))
+        ->filter(fn ($related): bool => $related !== null && ($related['status'] ?? 'published') === 'published')
+        ->take(3)
+        ->values();
+
+    if ($relatedServices->isEmpty()) {
+        $relatedServices = $services
+            ->where('status', 'published')
+            ->where('slug', '!=', $slug)
+            ->take(3)
+            ->values();
+    }
+
+    return view('service-show', compact('service', 'relatedServices', 'detailPage'));
+})->where('slug', '[a-z0-9-]+')->name('service.show');
+
 Route::get('/bundling/{item}', function (int $item) {
     $bundlesData = CmsSection::content('products.bundles');
     abort_if(($bundlesData['status'] ?? 'published') !== 'published', 404);

@@ -1451,19 +1451,40 @@ class AdminContentController extends Controller
         $items = CmsSection::serviceItems($data);
         $item = [
             'id' => max(array_column($items, 'id') ?: [0]) + 1,
+            'slug' => '',
             'badge' => 'Layanan ISS',
             'eyebrow' => 'INTERSKALA',
             'name' => '',
             'description' => '',
+            'detail_title' => '',
+            'detail_type' => '',
+            'detail_category' => '',
+            'detail_provider' => '',
+            'detail_description' => '',
+            'detail_points' => '',
+            'detail_about' => '',
+            'related_services' => '',
+            'detail_image' => '',
             'image' => '',
             'url' => '/kontak',
             'status' => 'draft',
         ];
+        $serviceOptions = collect($items)
+            ->map(fn (array $service): array => [
+                'slug' => $service['slug'],
+                'name' => $service['name'],
+                'eyebrow' => $service['eyebrow'],
+                'image' => $service['image'],
+                'status' => $service['status'],
+            ])
+            ->values()
+            ->all();
 
         return view('admin.content.service-edit', [
             'section' => $section,
             'data' => $data,
             'item' => $item,
+            'serviceOptions' => $serviceOptions,
             'isCreating' => true,
         ]);
     }
@@ -1482,7 +1503,9 @@ class AdminContentController extends Controller
         $items = CmsSection::serviceItems($data);
         $id = max(array_column($items, 'id') ?: [0]) + 1;
         $itemData = $this->serviceData($request);
+        $itemData['slug'] = $this->uniqueServiceSlug($itemData['slug'], $items);
         $itemData['image'] = $this->bundleImage($request, null, 'item_image') ?? '';
+        $itemData['detail_image'] = $this->bundleImage($request, null, 'item_detail_image') ?? '';
         $items[] = ['id' => $id] + $itemData;
         $data['items'] = $items;
 
@@ -1502,12 +1525,25 @@ class AdminContentController extends Controller
         $this->sectionConfig($section);
 
         $data = $this->content($section);
-        $current = collect(CmsSection::serviceItems($data))->firstWhere('id', $item);
+        $allServices = CmsSection::serviceItems($data);
+        $current = collect($allServices)->firstWhere('id', $item);
         abort_if($current === null, 404);
+        $serviceOptions = collect($allServices)
+            ->reject(fn (array $service): bool => $service['id'] === $item)
+            ->map(fn (array $service): array => [
+                'slug' => $service['slug'],
+                'name' => $service['name'],
+                'eyebrow' => $service['eyebrow'],
+                'image' => $service['image'],
+                'status' => $service['status'],
+            ])
+            ->values()
+            ->all();
 
         return view('admin.content.service-edit', [
             'section' => $section,
             'data' => $data,
+            'serviceOptions' => $serviceOptions,
             'item' => $current,
             'isCreating' => false,
         ]);
@@ -1521,16 +1557,37 @@ class AdminContentController extends Controller
         $section = 'products.services';
         $this->sectionConfig($section);
 
-        $this->validateService($request);
+        $this->validateService($request, $item);
 
         $data = $this->content($section);
         $items = CmsSection::serviceItems($data);
         $index = collect($items)->search(fn (array $row): bool => $row['id'] === $item);
         abort_if($index === false, 404);
 
-        $oldImage = $items[$index]['image'] ?? null;
-        $itemData = $this->serviceData($request);
+        $existing = $items[$index];
+        $oldSlug = (string) ($existing['slug'] ?? '');
+        $oldImage = $existing['image'] ?? null;
+        $oldDetailImage = $existing['detail_image'] ?? null;
+        $itemData = $this->serviceData($request, $existing);
+        $itemData['slug'] = $this->uniqueServiceSlug($itemData['slug'], $items, $item);
+
+        if ($oldSlug !== '' && $oldSlug !== $itemData['slug']) {
+            foreach ($items as $relatedIndex => $relatedItem) {
+                if ($relatedIndex === $index) {
+                    continue;
+                }
+
+                $relatedSlugs = collect(preg_split('/[,\r\n]+/', (string) ($relatedItem['related_services'] ?? '')))
+                    ->map(fn (string $relatedSlug): string => trim($relatedSlug) === $oldSlug ? $itemData['slug'] : trim($relatedSlug))
+                    ->filter()
+                    ->unique()
+                    ->implode(', ');
+                $items[$relatedIndex]['related_services'] = $relatedSlugs;
+            }
+        }
+
         $itemData['image'] = $this->bundleImage($request, $oldImage, 'item_image') ?? '';
+        $itemData['detail_image'] = $this->bundleImage($request, $oldDetailImage, 'item_detail_image') ?? '';
         $items[$index] = ['id' => $item] + $itemData;
         $data['items'] = $items;
 
@@ -1554,8 +1611,10 @@ class AdminContentController extends Controller
         $current = collect($items)->firstWhere('id', $item);
         abort_if($current === null, 404);
 
-        if (is_string($current['image'] ?? null) && str_starts_with($current['image'], 'storage/cms/')) {
-            $this->deleteCmsImageAfterSave($current['image']);
+        foreach (['image', 'detail_image'] as $imageKey) {
+            if (is_string($current[$imageKey] ?? null) && str_starts_with($current[$imageKey], 'storage/cms/')) {
+                $this->deleteCmsImageAfterSave($current[$imageKey]);
+            }
         }
 
         $data['items'] = array_values(array_filter($items, fn (array $row): bool => $row['id'] !== $item));
@@ -1596,42 +1655,144 @@ class AdminContentController extends Controller
     /**
      * Validate service item fields.
      */
-    private function validateService(Request $request): void
+    private function validateService(Request $request, ?int $ignoreId = null): void
     {
+        $items = CmsSection::serviceItems($this->content('products.services'));
+        $serviceSlugs = collect($items)->pluck('slug')->filter()->all();
+
         $request->validate([
             'item.name' => ['required', 'string', 'max:120'],
+            'item.slug' => ['nullable', 'string', 'max:120', 'regex:/^[a-z0-9]+(?:-[a-z0-9]+)*$/'],
             'item.badge' => ['nullable', 'string', 'max:80'],
             'item.eyebrow' => ['nullable', 'string', 'max:80'],
             'item.description' => ['nullable', 'string', 'max:500'],
+            'item.detail_title' => ['nullable', 'string', 'max:160'],
+            'item.detail_type' => ['nullable', 'string', 'max:120'],
+            'item.detail_category' => ['nullable', 'string', 'max:120'],
+            'item.detail_provider' => ['nullable', 'string', 'max:160'],
+            'item.detail_description' => ['nullable', 'string', 'max:1000'],
+            'item.detail_points' => ['nullable', 'string', 'max:3000'],
+            'item.detail_about' => ['nullable', 'string', 'max:8000'],
+            'related_services_present' => ['nullable'],
+            'related_services' => ['nullable', 'array'],
+            'related_services.*' => ['string', Rule::in($serviceSlugs)],
             'item.url' => ['nullable', 'string', 'max:255', new SafeUrl],
             'item.status' => ['required', Rule::in(['published', 'draft'])],
             'item_image' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:4096'],
+            'item_detail_image' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:4096'],
         ], [], [
             'item.name' => 'Nama layanan',
+            'item.slug' => 'Slug layanan',
             'item.badge' => 'Badge layanan',
             'item.eyebrow' => 'Kategori layanan',
             'item.description' => 'Deskripsi layanan',
+            'item.detail_title' => 'Judul halaman detail layanan',
+            'item.detail_type' => 'Jenis layanan',
+            'item.detail_category' => 'Kategori layanan',
+            'item.detail_provider' => 'Penyedia layanan',
+            'item.detail_description' => 'Deskripsi halaman detail layanan',
+            'item.detail_points' => 'Ruang lingkup layanan',
+            'item.detail_about' => 'Tentang layanan',
+            'related_services' => 'Layanan terkait',
+            'related_services.*' => 'Layanan terkait',
             'item.url' => 'URL layanan',
             'item.status' => 'Status layanan',
             'item_image' => 'Gambar layanan',
+            'item_detail_image' => 'Gambar halaman detail layanan',
         ]);
+
+        $slug = trim((string) $request->input('item.slug', ''));
+
+        if ($slug === '') {
+            return;
+        }
+
+        $duplicate = collect($items)->contains(fn (array $row): bool => ($row['slug'] ?? '') === $slug
+            && ($ignoreId === null || (int) ($row['id'] ?? 0) !== $ignoreId));
+
+        if ($duplicate) {
+            throw ValidationException::withMessages(['item.slug' => __('Slug layanan sudah digunakan.')]);
+        }
     }
 
     /**
      * Get service data from the request.
      *
+     * @param  array<string, mixed>|null  $existing
      * @return array<string, string>
      */
-    private function serviceData(Request $request): array
+    private function serviceData(Request $request, ?array $existing = null): array
     {
+        $existing ??= [];
+        $field = function (string $key, string $default = '') use ($request, $existing): string {
+            if ($request->exists("item.{$key}")) {
+                return (string) $request->input("item.{$key}", $default);
+            }
+
+            return (string) ($existing[$key] ?? $default);
+        };
+        $name = $field('name');
+        $slug = trim($field('slug'));
+
+        if ($slug === '') {
+            $slug = trim((string) ($existing['slug'] ?? ''));
+        }
+
+        if ($slug === '') {
+            $slug = Str::slug($name) ?: 'layanan';
+        }
+
+        $relatedServices = $field('related_services');
+
+        if ($request->exists('related_services_present')) {
+            $rawRelated = $request->input('related_services', []);
+            $relatedServices = collect(is_array($rawRelated) ? $rawRelated : [$rawRelated])
+                ->filter(fn ($related): bool => is_string($related) && trim($related) !== '')
+                ->map(fn (string $related): string => trim($related))
+                ->unique()
+                ->implode(', ');
+        }
+
         return [
-            'badge' => (string) $request->input('item.badge', 'Layanan ISS'),
-            'eyebrow' => (string) $request->input('item.eyebrow', 'INTERSKALA'),
-            'name' => (string) $request->input('item.name'),
-            'description' => (string) $request->input('item.description', ''),
-            'url' => (string) $request->input('item.url', '/kontak'),
-            'status' => (string) $request->input('item.status'),
+            'slug' => $slug,
+            'badge' => $field('badge', 'Layanan ISS'),
+            'eyebrow' => $field('eyebrow', 'INTERSKALA'),
+            'name' => $name,
+            'description' => $field('description'),
+            'detail_title' => $field('detail_title'),
+            'detail_type' => $field('detail_type'),
+            'detail_category' => $field('detail_category'),
+            'detail_provider' => $field('detail_provider'),
+            'detail_description' => $field('detail_description'),
+            'detail_points' => $field('detail_points'),
+            'detail_about' => $field('detail_about'),
+            'related_services' => $relatedServices,
+            'url' => $field('url', '/kontak'),
+            'status' => $field('status'),
         ];
+    }
+
+    /**
+     * Ensure a service slug is unique among service items.
+     *
+     * @param  list<array<string, mixed>>  $items
+     */
+    private function uniqueServiceSlug(string $slug, array $items, ?int $ignoreId = null): string
+    {
+        $base = trim($slug) !== '' ? trim($slug) : 'layanan';
+        $candidate = $base;
+        $suffix = 2;
+        $taken = collect($items)
+            ->reject(fn (array $row): bool => $ignoreId !== null && (int) ($row['id'] ?? 0) === $ignoreId)
+            ->pluck('slug')
+            ->filter()
+            ->all();
+
+        while (in_array($candidate, $taken, true)) {
+            $candidate = $base.'-'.$suffix++;
+        }
+
+        return $candidate;
     }
 
     public function productIndex(): View
@@ -3129,7 +3290,10 @@ class AdminContentController extends Controller
 
         $redirect = in_array($section, ['about.vision', 'about.missions'], true)
             ? redirect()->route('admin.content.vision-missions')
-            : redirect()->route('admin.content.edit', ['section' => $section]);
+            : redirect()->route('admin.content.edit', array_filter([
+                'section' => $section,
+                'tab' => $section === 'products.services' && $request->input('tab') === 'detail' ? 'detail' : null,
+            ]));
 
         return $redirect->with('status', __('Konten berhasil disimpan.'));
     }

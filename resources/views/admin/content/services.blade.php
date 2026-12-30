@@ -3,15 +3,12 @@
 @section('title', 'Layanan Kami')
 
 @section('content')
-    @php
-    @endphp
-
     <div class="mx-auto w-full max-w-[1200px]">
         <div class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
             <div>
                 <p class="text-[10px] font-bold uppercase tracking-[0.12em] text-[#7B8A83]">{{ __('Konten Landing Page / Produk / Layanan Kami') }}</p>
                 <h1 class="mt-1 text-[26px] font-extrabold tracking-[-0.03em] text-forest-950 sm:text-[30px]">{{ __('Pengaturan Layanan') }}</h1>
-                <p class="mt-1.5 text-xs leading-5 text-[#7B8A83]">{{ __('Atur layanan yang tampil di tab Our Services halaman Produk Kami.') }}</p>
+                <p class="mt-1.5 text-xs leading-5 text-[#7B8A83]">{{ __('Atur layanan yang tampil di tab Layanan Kami halaman Produk Kami beserta halaman detailnya.') }}</p>
             </div>
 
             <a href="{{ route('admin.content.service.create') }}" class="inline-flex h-10 shrink-0 items-center gap-2 rounded-[8px] bg-forest-700 px-4 text-[11px] font-bold text-white transition hover:bg-forest-800">
@@ -25,13 +22,13 @@
                 <span class="grid h-9 w-9 shrink-0 place-items-center rounded-[9px] bg-forest-50 text-forest-700"><x-icon name="eye" class="h-4 w-4" /></span>
                 <span class="min-w-0 flex-1">
                     <span class="block text-xs font-bold text-forest-800">{{ __('Lihat tampilan section di website') }}</span>
-                    <span class="mt-0.5 block text-[11px] text-[#7B8A83]">{{ __('Pratinjau halaman Produk Kami pada tab Our Services') }}</span>
+                    <span class="mt-0.5 block text-[11px] text-[#7B8A83]">{{ __('Pratinjau halaman Produk Kami pada tab Layanan Kami') }}</span>
                 </span>
                 <x-icon name="chevron-down" class="h-4 w-4 text-forest-700 transition-transform group-open:rotate-180" />
             </summary>
             <div class="flex flex-wrap items-center justify-between gap-3 border-t border-[#EEF3F0] px-4 py-3 sm:px-5">
-                <p class="text-[11px] leading-5 text-[#7B8A83]">{{ __('Layanan Published tampil di tab Our Services. Layanan Draft hanya tersimpan di CMS.') }}</p>
-                <a href="{{ url('/produk') }}#catalog" target="_blank" rel="noopener noreferrer" class="inline-flex h-9 items-center gap-2 rounded-[8px] border border-[#DDE7E1] px-3 text-[11px] font-bold text-forest-700 transition hover:bg-forest-50">
+                <p class="text-[11px] leading-5 text-[#7B8A83]">{{ __('Layanan Published tampil di tab Layanan Kami. Layanan Draft hanya tersimpan di CMS.') }}</p>
+                <a href="{{ url('/produk') }}#layanan" target="_blank" rel="noopener noreferrer" class="inline-flex h-9 items-center gap-2 rounded-[8px] border border-[#DDE7E1] px-3 text-[11px] font-bold text-forest-700 transition hover:bg-forest-50">
                     {{ __('Buka Halaman Produk') }}
                     <x-icon name="arrow-up-right" class="h-3.5 w-3.5" />
                 </a>
@@ -59,7 +56,7 @@
         <section class="mt-4 overflow-hidden rounded-[11px] border border-[#E1E8E3] bg-white">
             <div class="flex flex-col gap-1 border-b border-[#EEF3F0] px-4 py-3.5 sm:px-5">
                 <h2 class="text-sm font-extrabold text-forest-950">{{ __('Daftar Layanan Kami') }}</h2>
-                <p class="text-[11px] leading-5 text-[#7B8A83]">{{ __('Layanan Published tampil di tab Our Services. Layanan Draft hanya tersimpan di CMS.') }}</p>
+                <p class="text-[11px] leading-5 text-[#7B8A83]">{{ __('Klik edit untuk mengatur kartu layanan dan detail halaman layanan. Layanan Published tampil di tab Layanan Kami.') }}</p>
             </div>
             <div class="overflow-x-auto">
                 <table class="w-full min-w-[900px] text-left text-xs">
@@ -75,10 +72,15 @@
                     </thead>
                     <tbody class="divide-y divide-[#EEF3F0]">
                         @forelse ($items as $index => $service)
+                            @php
+                                $previewUrl = ($service['status'] ?? 'published') === 'published'
+                                    ? route('service.show', $service['slug'])
+                                    : url('/produk').'#layanan';
+                            @endphp
                             <tr>
                                 <td class="px-4 py-3.5 sm:px-5">
                                     <div class="flex items-center gap-1.5">
-                                        <a href="{{ url('/produk') }}#catalog" target="_blank" rel="noopener noreferrer" title="{{ __('Pratinjau layanan :name', ['name' => $service['name']]) }}" aria-label="{{ __('Pratinjau layanan :name', ['name' => $service['name']]) }}" class="grid h-8 w-8 place-items-center rounded-[7px] bg-forest-50 text-forest-700 transition hover:bg-forest-100 focus:outline-none focus:ring-2 focus:ring-forest-500/30">
+                                        <a href="{{ $previewUrl }}" target="_blank" rel="noopener noreferrer" title="{{ __('Pratinjau layanan :name', ['name' => $service['name']]) }}" aria-label="{{ __('Pratinjau layanan :name', ['name' => $service['name']]) }}" class="grid h-8 w-8 place-items-center rounded-[7px] bg-forest-50 text-forest-700 transition hover:bg-forest-100 focus:outline-none focus:ring-2 focus:ring-forest-500/30">
                                             <x-icon name="eye" class="h-4 w-4" />
                                         </a>
                                         <a href="{{ route('admin.content.service.edit', ['item' => $service['id']]) }}" title="{{ __('Edit layanan :name', ['name' => $service['name']]) }}" aria-label="{{ __('Edit layanan :name', ['name' => $service['name']]) }}" class="grid h-8 w-8 place-items-center rounded-[7px] bg-forest-50 text-forest-700 transition hover:bg-forest-100 focus:outline-none focus:ring-2 focus:ring-forest-500/30">
@@ -122,6 +124,7 @@
                                 <td class="max-w-[260px] px-4 py-3.5">
                                     <p class="font-bold text-[#21362D]">{{ $service['name'] }}</p>
                                     <p class="mt-0.5 text-[10px] text-[#8C9B94]">{{ $service['badge'] }} · {{ $service['eyebrow'] }}</p>
+                                    <p class="mt-0.5 text-[10px] text-[#7B8A83]">/layanan/{{ $service['slug'] }}</p>
                                 </td>
                                 <td class="max-w-[320px] px-4 py-3.5 text-[#5F7068]"><span class="line-clamp-2">{{ $service['description'] ?: '—' }}</span></td>
                                 <td class="px-4 py-3.5 text-[#8C9B94] sm:px-5">{{ $record?->updated_at?->translatedFormat('d M Y, H:i') ?? '—' }}</td>
@@ -143,7 +146,7 @@
                     <span class="grid h-9 w-9 shrink-0 place-items-center rounded-[9px] bg-forest-50 text-forest-700"><x-icon name="wrench" class="h-4 w-4" /></span>
                     <span class="min-w-0 flex-1">
                         <span class="block text-xs font-bold text-forest-950">{{ __('Pengaturan Section Layanan') }}</span>
-                        <span class="mt-0.5 block text-[11px] text-[#7B8A83]">{{ __('Judul dan deskripsi tab Our Services.') }}</span>
+                        <span class="mt-0.5 block text-[11px] text-[#7B8A83]">{{ __('Judul dan deskripsi tab Layanan Kami.') }}</span>
                     </span>
                     <x-icon name="chevron-down" class="h-4 w-4 text-[#8C9B94] transition-transform group-open:rotate-180" />
                 </summary>
@@ -165,7 +168,7 @@
                             :status="$data['status'] ?? 'published'"
                             status-field="fields[status]"
                             :cancel-url="route('admin.dashboard')"
-                            :preview-url="url('/produk')"
+                            :preview-url="url('/produk').'#layanan'"
                         />
                     </div>
                 </div>

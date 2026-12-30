@@ -285,8 +285,7 @@
                                 <h3 class="mt-1 font-serif text-[1.1rem] font-medium leading-tight text-[#0A303E]">{{ $service['name'] }}</h3>
                                 <p class="mt-1 text-[10px] leading-4 text-[#5B6B70]">{{ $service['description'] }}</p>
                                 @php
-                                    $serviceUrl = trim((string) $service['url']);
-                                    $serviceHref = in_array($serviceUrl, ['#kontak', '/#kontak'], true) ? route('contact') : (preg_match('/^(https?:\/\/|#|mailto:|tel:)/', $serviceUrl) ? $serviceUrl : url($serviceUrl));
+                                    $serviceHref = route('service.show', $service['slug']);
                                 @endphp
                                 <a href="{{ $serviceHref }}" class="mt-4 flex items-center justify-between gap-3 border-t border-[#ECF0F1] pt-3 text-[10px] font-semibold text-[#1B84A3] transition hover:text-[#0A303E]">
                                     {{ __($productDetail['service_card_link_label'] ?? 'View product profile') }}
