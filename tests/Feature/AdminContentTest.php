@@ -129,38 +129,44 @@ class AdminContentTest extends TestCase
         $this->get('/')->assertOk()->assertSee($card['image']);
     }
 
-    public function test_admin_can_view_the_news_list(): void
+    public function test_admin_can_view_the_news_list_as_publication_dropdown_cards(): void
     {
         $admin = User::factory()->admin()->create();
 
         $this->actingAs($admin)
             ->get('/admin/konten/home.news')
             ->assertOk()
-            ->assertSee('Daftar Berita');
+            ->assertSee('Pilih Berita Terbaru')
+            ->assertSee('Tambah Berita')
+            ->assertSee('news-row-template', false)
+            ->assertSee('data-news-select', false)
+            ->assertDontSee('<table', false);
     }
 
-    public function test_admin_can_update_news_and_sync_to_homepage(): void
+    public function test_admin_can_select_publication_for_homepage_news(): void
     {
         $admin = User::factory()->admin()->create();
 
+        $this->actingAs($admin)->post('/admin/konten/publications', [
+            'item' => [
+                'type' => 'berita', 'tag' => 'Kolaborasi', 'title' => 'Berita Uji Coba', 'slug' => 'berita-uji-coba',
+                'subtitle' => 'Subjudul', 'excerpt' => 'Ringkasan', 'date' => '19 Juni 2026',
+                'body' => 'Isi berita', 'status' => 'published',
+            ],
+        ])->assertSessionHasNoErrors();
+
         $this->actingAs($admin)
-            ->put('/admin/konten/home.news/1', [
+            ->put('/admin/konten/home.news', [
                 'fields' => [
                     'status' => 'published',
                     'title' => 'Berita Terbaru',
                     'link_label' => 'Semua Berita',
                     'link_url' => '/berita',
                 ],
-                'item' => [
-                    'title' => 'Berita Uji Coba',
-                    'tag' => 'Kolaborasi',
-                    'category' => 'Berita',
-                    'date' => '19 Juni 2026',
-                    'url' => '/berita/uji-coba',
-                    'status' => 'published',
-                ],
+                'publication_slugs' => ['berita-uji-coba'],
             ])
-            ->assertRedirect('/admin/konten/home.news');
+            ->assertRedirect('/admin/konten/home.news')
+            ->assertSessionHasNoErrors();
 
         $this->get('/')
             ->assertOk()
@@ -168,62 +174,112 @@ class AdminContentTest extends TestCase
             ->assertSee('Kolaborasi');
     }
 
-    public function test_draft_news_is_hidden_on_homepage(): void
+    public function test_draft_publication_is_hidden_from_homepage_news(): void
     {
         $admin = User::factory()->admin()->create();
 
-        $this->actingAs($admin)
-            ->put('/admin/konten/home.news/1', [
-                'fields' => [
-                    'status' => 'published',
-                    'title' => 'Berita Terbaru',
-                    'link_label' => 'Semua Berita',
-                    'link_url' => '/berita',
-                ],
-                'item' => [
-                    'title' => 'Berita Draft Uji',
-                    'tag' => 'Kolaborasi',
-                    'category' => 'Berita',
-                    'date' => '19 Juni 2026',
-                    'url' => '/berita/draft-uji',
-                    'status' => 'draft',
-                ],
-            ])
-            ->assertRedirect('/admin/konten/home.news');
+        $this->actingAs($admin)->post('/admin/konten/publications', [
+            'item' => [
+                'type' => 'berita', 'tag' => 'Kolaborasi', 'title' => 'Berita Draft Uji', 'slug' => 'berita-draft-uji',
+                'date' => '19 Juni 2026', 'body' => 'Isi', 'status' => 'published',
+            ],
+        ])->assertSessionHasNoErrors();
+
+        $this->actingAs($admin)->put('/admin/konten/home.news', [
+            'fields' => [
+                'status' => 'published',
+                'title' => 'Berita Terbaru',
+                'link_label' => 'Semua Berita',
+                'link_url' => '/berita',
+            ],
+            'publication_slugs' => ['berita-draft-uji'],
+        ])->assertSessionHasNoErrors();
+
+        $publication = collect(CmsSection::publicationItems(CmsSection::contentFor('news.publications', 'id')))
+            ->firstWhere('slug', 'berita-draft-uji');
+        $this->assertNotNull($publication);
+
+        $this->actingAs($admin)->put("/admin/konten/publications/{$publication['id']}", [
+            'item' => [
+                'type' => 'berita', 'tag' => 'Kolaborasi', 'title' => 'Berita Draft Uji', 'slug' => 'berita-draft-uji',
+                'date' => '19 Juni 2026', 'body' => 'Isi', 'status' => 'draft',
+            ],
+        ])->assertSessionHasNoErrors();
 
         $this->get('/')->assertOk()->assertDontSee('Berita Draft Uji');
     }
 
-    public function test_admin_can_upload_a_news_image(): void
+    public function test_homepage_news_uses_publication_cover_image(): void
     {
         Storage::fake('public');
         $admin = User::factory()->admin()->create();
 
+        $this->actingAs($admin)->post('/admin/konten/publications', [
+            'item' => [
+                'type' => 'berita', 'tag' => 'Kolaborasi', 'title' => 'Berita Gambar', 'slug' => 'berita-gambar',
+                'date' => '19 Juni 2026', 'image_alt' => 'Alt Berita Gambar', 'body' => 'Isi', 'status' => 'published',
+            ],
+            'item_image' => UploadedFile::fake()->image('berita.jpg'),
+        ])->assertSessionHasNoErrors();
+
+        $publication = collect(CmsSection::publicationItems(CmsSection::contentFor('news.publications', 'id')))
+            ->firstWhere('slug', 'berita-gambar');
+        $this->assertNotNull($publication);
+        $this->assertNotEmpty($publication['image']);
+
+        $this->actingAs($admin)->put('/admin/konten/home.news', [
+            'fields' => [
+                'status' => 'published',
+                'title' => 'Berita Terbaru',
+                'link_label' => 'Semua Berita',
+                'link_url' => '/berita',
+            ],
+            'publication_slugs' => ['berita-gambar'],
+        ])->assertSessionHasNoErrors();
+
+        Storage::disk('public')->assertExists(str_replace('storage/', '', $publication['image']));
+        $this->get('/')->assertOk()->assertSee($publication['image'])->assertSee('alt="Alt Berita Gambar"', false);
+    }
+
+    public function test_news_highlights_can_add_more_than_two_items_from_publications(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $slugs = collect(CmsSection::publicationItems(CmsSection::contentFor('news.publications', 'id')))
+            ->where('status', 'published')
+            ->pluck('slug')
+            ->values();
+        $this->assertGreaterThanOrEqual(3, $slugs->count());
+
         $this->actingAs($admin)
-            ->put('/admin/konten/home.news/1', [
+            ->get('/admin/konten/news.highlights')
+            ->assertOk()
+            ->assertSee('Tambah Sorotan')
+            ->assertSee('highlight-row-template', false)
+            ->assertSee('data-highlight-add', false)
+            ->assertDontSee('<table', false);
+
+        $this->actingAs($admin)
+            ->put('/admin/konten/news.highlights', [
                 'fields' => [
                     'status' => 'published',
-                    'title' => 'Berita Terbaru',
-                    'link_label' => 'Semua Berita',
-                    'link_url' => '/berita',
+                    'eyebrow' => 'Dalam Sorotan',
+                    'title' => 'Sorotan terbaru',
+                    'description' => 'Deskripsi sorotan',
+                    'link_label' => 'Lihat semua publikasi',
+                    'featured_meta' => 'Sorotan Utama',
+                    'featured_title' => 'Judul Sorotan Utama',
+                    'featured_description' => 'Deskripsi sorotan utama',
                 ],
-                'item' => [
-                    'title' => 'Berita Gambar',
-                    'tag' => 'Kolaborasi',
-                    'category' => 'Berita',
-                    'date' => '19 Juni 2026',
-                    'url' => '/berita/gambar',
-                    'status' => 'published',
-                ],
-                'item_image' => UploadedFile::fake()->image('berita.jpg'),
+                'highlight_slugs' => $slugs->take(3)->all(),
             ])
-            ->assertRedirect('/admin/konten/home.news');
+            ->assertSessionHasNoErrors();
 
-        $newsItem = collect(CmsSection::newsItems(CmsSection::content('home.news')))->firstWhere('id', 1);
+        $this->assertCount(3, CmsSection::highlightSlugs(CmsSection::contentFor('news.highlights', 'id')));
 
-        $this->assertNotEmpty($newsItem['image']);
-        Storage::disk('public')->assertExists(str_replace('storage/', '', $newsItem['image']));
-        $this->get('/')->assertOk()->assertSee($newsItem['image']);
+        foreach ($slugs->take(3) as $slug) {
+            $publication = collect(CmsSection::publicationItems(CmsSection::contentFor('news.publications', 'id')))->firstWhere('slug', $slug);
+            $this->get('/berita')->assertOk()->assertSee($publication['title']);
+        }
     }
 
     public function test_admin_can_view_the_cta_editor(): void

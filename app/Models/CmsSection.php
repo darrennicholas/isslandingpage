@@ -299,6 +299,74 @@ class CmsSection extends Model
     }
 
     /**
+     * Get selected homepage news items resolved from Ruang Publikasi master data.
+     *
+     * @param  array<string, mixed>  $data
+     * @return list<array<string, mixed>>
+     */
+    public static function homeNewsItems(array $data): array
+    {
+        $slugs = collect($data['publication_slugs'] ?? [])
+            ->filter(fn ($slug): bool => is_string($slug) && trim($slug) !== '')
+            ->map(fn (string $slug): string => trim($slug))
+            ->unique()
+            ->values();
+
+        if ($slugs->isEmpty()) {
+            return static::newsItems($data);
+        }
+
+        $publications = collect(static::publicationItems(static::content('news.publications')))
+            ->where('status', 'published')
+            ->keyBy('slug');
+
+        return $slugs
+            ->map(function (string $slug) use ($publications): ?array {
+                $publication = $publications->get($slug);
+
+                if ($publication === null) {
+                    return null;
+                }
+
+                return [
+                    'id' => $publication['id'] ?? null,
+                    'slug' => $slug,
+                    'title' => $publication['title'] ?? '',
+                    'tag' => $publication['tag'] ?? '',
+                    'category' => $publication['category'] ?? '',
+                    'date' => $publication['date'] ?? '',
+                    'image' => $publication['image'] ?? '',
+                    'image_alt' => $publication['image_alt'] ?? '',
+                    'url' => route('news.show', $slug),
+                    'status' => $publication['status'] ?? 'published',
+                ];
+            })
+            ->filter()
+            ->values()
+            ->all();
+    }
+
+    /**
+     * Get selected right-side highlight slugs from legacy or dynamic fields.
+     *
+     * @param  array<string, mixed>  $data
+     * @return list<string>
+     */
+    public static function highlightSlugs(array $data): array
+    {
+        $slugs = array_key_exists('highlight_slugs', $data) && is_array($data['highlight_slugs'])
+            ? $data['highlight_slugs']
+            : [$data['highlight_1_slug'] ?? '', $data['highlight_2_slug'] ?? ''];
+
+        return collect($slugs)
+            ->filter(fn ($slug): bool => is_string($slug) && trim($slug) !== '')
+            ->map(fn (string $slug): string => trim($slug))
+            ->unique()
+            ->values()
+            ->all();
+    }
+
+    /**
      * Get mission items with normalized IDs and statuses.
      *
      * @param  array<string, mixed>  $data

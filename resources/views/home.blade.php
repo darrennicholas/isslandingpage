@@ -11,7 +11,7 @@
         $categories = \App\Models\CmsSection::content('home.categories');
         $categoryCards = collect(\App\Models\CmsSection::categoryCards($categories))->where('status', 'published');
         $newsSection = \App\Models\CmsSection::content('home.news');
-        $newsItems = collect(\App\Models\CmsSection::newsItems($newsSection))->where('status', 'published');
+        $newsItems = collect(\App\Models\CmsSection::homeNewsItems($newsSection))->where('status', 'published');
 
         $heroSlides = collect(\App\Models\CmsSection::heroSlides($hero))
             ->where('status', 'published')
@@ -293,7 +293,7 @@
                                 @if (! empty($newsItem['image']))
                                     <img
                                         src="{{ asset($newsItem['image']) }}"
-                                        alt="{{ $newsItem['title'] }}"
+                                        alt="{{ $newsItem['image_alt'] ?? $newsItem['title'] }}"
                                         class="h-full w-full object-cover transition duration-300 hover:scale-[1.03]"
                                         loading="lazy"
                                     >

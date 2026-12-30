@@ -137,23 +137,36 @@ class LandingCmsFullSyncTest extends TestCase
         ])->assertSessionHasNoErrors();
         $this->assertSees('/', ['SYNC-CAT-EYEBROW', 'SYNC-CAT-TITLE', 'SYNC-CAT-SUBTITLE', 'SYNC-CAT-LINK', 'SYNC-CARD-TITLE', 'SYNC-CARD-DESC']);
 
-        $this->actingAs($admin)->put('/admin/konten/home.news/1', [
+        $this->actingAs($admin)->post('/admin/konten/publications', [
+            'item' => [
+                'type' => 'berita', 'tag' => 'SYNC-HOMENEWS-TAG', 'title' => 'SYNC-HOMENEWS-ITEM', 'slug' => 'sync-homenews-item',
+                'subtitle' => 'SYNC-HOMENEWS-SUBTITLE', 'excerpt' => 'SYNC-HOMENEWS-EXCERPT', 'date' => '18 Desember 2026',
+                'body' => 'SYNC-HOMENEWS-BODY', 'status' => 'published',
+            ],
+        ])->assertSessionHasNoErrors();
+
+        $this->actingAs($admin)->put('/admin/konten/home.news', [
             'fields' => $this->payload('home.news', [
                 'status' => 'published',
                 'title' => 'SYNC-HOMENEWS-TITLE',
                 'link_label' => 'SYNC-HOMENEWS-LINK',
                 'link_url' => '/berita',
             ]),
-            'item' => [
-                'title' => 'SYNC-HOMENEWS-ITEM',
-                'tag' => 'SYNC-HOMENEWS-TAG',
-                'category' => 'Berita',
-                'date' => '18 Desember 2026',
-                'url' => '/berita',
-                'status' => 'published',
-            ],
+            'publication_slugs' => ['sync-homenews-item'],
         ])->assertSessionHasNoErrors();
         $this->assertSees('/', ['SYNC-HOMENEWS-TITLE', 'SYNC-HOMENEWS-LINK', 'SYNC-HOMENEWS-ITEM', 'SYNC-HOMENEWS-TAG']);
+
+        $homePublication = collect(CmsSection::publicationItems(CmsSection::contentFor('news.publications', 'id')))
+            ->firstWhere('slug', 'sync-homenews-item');
+        $this->assertNotNull($homePublication);
+        $this->actingAs($admin)->put("/admin/konten/publications/{$homePublication['id']}", [
+            'item' => [
+                'type' => 'berita', 'tag' => 'SYNC-HOMENEWS-TAG', 'title' => 'SYNC-HOMENEWS-MASTER-UPDATED', 'slug' => 'sync-homenews-item',
+                'subtitle' => 'SYNC-HOMENEWS-SUBTITLE', 'excerpt' => 'SYNC-HOMENEWS-EXCERPT', 'date' => '18 Desember 2026',
+                'body' => 'SYNC-HOMENEWS-BODY', 'status' => 'published',
+            ],
+        ])->assertSessionHasNoErrors();
+        $this->assertSees('/', ['SYNC-HOMENEWS-MASTER-UPDATED']);
 
         $this->putSection('home.cta', [
             'heading_line_1' => 'SYNC-CTA-1',

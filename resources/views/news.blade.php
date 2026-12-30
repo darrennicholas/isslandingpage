@@ -13,9 +13,7 @@
             ->values();
         $publicationBeritaCount = $publications->where('type', 'berita')->count();
         $publicationArtikelCount = $publications->where('type', 'artikel')->count();
-        $newsHighlightCards = collect([1, 2])
-            ->map(fn (int $index): string => (string) ($newsHighlights["highlight_{$index}_slug"] ?? ''))
-            ->filter()
+        $newsHighlightCards = collect(\App\Models\CmsSection::highlightSlugs($newsHighlights))
             ->map(fn (string $slug) => $publications->firstWhere('slug', $slug))
             ->filter()
             ->values();
@@ -103,6 +101,9 @@
                             </div>
                         </a>
                     @endforeach
+                    @if ($newsHighlightCards->isEmpty())
+                        <p class="rounded-[2px] border border-dashed border-[#DFE6E8] p-4 text-xs text-[#5B6B70]">{{ __('Belum ada sorotan tambahan.') }}</p>
+                    @endif
                 </div>
             </div>
         </div>

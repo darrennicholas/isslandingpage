@@ -1288,11 +1288,15 @@ class AdminContentController extends Controller
     private function migratePublicationSlug(string $oldSlug, string $newSlug): void
     {
         $this->updateSectionForAllLocales('news.highlights', function (array $highlightsData) use ($oldSlug, $newSlug): array {
-            foreach (['highlight_1_slug', 'highlight_2_slug'] as $key) {
-                if (($highlightsData[$key] ?? null) === $oldSlug) {
-                    $highlightsData[$key] = $newSlug;
-                }
-            }
+            $slugs = collect(CmsSection::highlightSlugs($highlightsData))
+                ->map(fn (string $slug): string => $slug === $oldSlug ? $newSlug : $slug)
+                ->unique()
+                ->values()
+                ->all();
+
+            $highlightsData['highlight_slugs'] = $slugs;
+            $highlightsData['highlight_1_slug'] = $slugs[0] ?? '';
+            $highlightsData['highlight_2_slug'] = $slugs[1] ?? '';
 
             return $highlightsData;
         });
@@ -3020,6 +3024,18 @@ class AdminContentController extends Controller
             $attributes[$key] = $field['label'];
         }
 
+        if (in_array($section, ['home.news', 'news.highlights'], true)) {
+            $publicationSlugs = collect(CmsSection::publicationItems($this->content('news.publications')))
+                ->where('status', 'published')
+                ->pluck('slug')
+                ->map(fn ($slug): string => (string) $slug)
+                ->all();
+
+            $listKey = $section === 'home.news' ? 'publication_slugs' : 'highlight_slugs';
+            $rules[$listKey] = ['nullable', 'array'];
+            $rules["{$listKey}.*"] = ['nullable', 'string', Rule::in($publicationSlugs)];
+        }
+
         $request->validate($rules, [], $attributes);
 
         $data = $this->content($section);
@@ -3051,6 +3067,39 @@ class AdminContentController extends Controller
             }
 
             $data[$name] = $request->input("fields.{$name}", '');
+        }
+
+        if ($section === 'home.news' && $request->exists('publication_slugs')) {
+            $data['publication_slugs'] = collect($request->input('publication_slugs', []))
+                ->map(fn ($slug): string => trim((string) $slug))
+                ->filter(fn (string $slug): bool => $slug !== '')
+                ->unique()
+                ->values()
+                ->all();
+        }
+
+        if ($section === 'news.highlights') {
+            if ($request->exists('highlight_slugs')) {
+                $highlightSlugs = collect($request->input('highlight_slugs', []))
+                    ->map(fn ($slug): string => trim((string) $slug))
+                    ->filter(fn (string $slug): bool => $slug !== '')
+                    ->unique()
+                    ->values()
+                    ->all();
+            } elseif ($request->exists('fields.highlight_1_slug') || $request->exists('fields.highlight_2_slug')) {
+                $highlightSlugs = collect([$data['highlight_1_slug'] ?? '', $data['highlight_2_slug'] ?? ''])
+                    ->map(fn ($slug): string => trim((string) $slug))
+                    ->filter(fn (string $slug): bool => $slug !== '')
+                    ->unique()
+                    ->values()
+                    ->all();
+            } else {
+                $highlightSlugs = CmsSection::highlightSlugs($data);
+            }
+
+            $data['highlight_slugs'] = $highlightSlugs;
+            $data['highlight_1_slug'] = $highlightSlugs[0] ?? '';
+            $data['highlight_2_slug'] = $highlightSlugs[1] ?? '';
         }
 
         if ($section === 'contact.reach') {

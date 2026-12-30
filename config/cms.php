@@ -173,13 +173,18 @@ return [
 
         'home.news' => [
             'label' => 'Berita Terbaru',
-            'description' => 'Atur judul bagian berita dan tautan menuju halaman berita.',
+            'description' => 'Atur judul bagian berita dan pilih berita dari Ruang Publikasi untuk tampil di beranda.',
             'icon' => 'newspaper',
             'defaults' => [
                 'status' => 'published',
                 'title' => 'Berita Terbaru',
                 'link_label' => 'Semua Berita',
                 'link_url' => '/berita',
+                'publication_slugs' => [
+                    'perkuat-layanan-kesehatan-bersama-rsjpd-oputa-yi-koo',
+                    'mesin-dialisa-untuk-mendukung-terapi-dialisis-rutin',
+                    'interskala-hadir-di-jnhc-2026-shangri-la-jakarta',
+                ],
                 'items' => [
                     ['id' => 1, 'title' => 'Perkuat Layanan Kesehatan Bersama RSJPD Oputa Yi Koo', 'tag' => 'Kolaborasi', 'category' => 'Berita', 'date' => '19 Juni 2026', 'image' => 'images/news/rsjpd.jpg', 'url' => '/berita/perkuat-layanan-kesehatan-bersama-rsjpd-oputa-yi-koo', 'status' => 'published'],
                     ['id' => 2, 'title' => 'Mesin Dialisa Untuk Mendukung Terapi Dialisis Rutin', 'tag' => 'Kesehatan', 'category' => 'Artikel', 'date' => '10 Maret 2026', 'image' => 'images/products/mk-hd2-room.png', 'url' => '/berita/mesin-dialisa-untuk-mendukung-terapi-dialisis-rutin', 'status' => 'published'],
