@@ -60,6 +60,20 @@ class CmsSection extends Model
                 ->implode("\n");
         }
 
+        if ($key === 'home.cta') {
+            $hasStoredHeadline = trim((string) ($stored['headline'] ?? '')) !== '';
+            $legacyHeadline = collect([1, 2, 3])
+                ->map(fn (int $line): string => trim((string) ($content["heading_line_{$line}"] ?? '')))
+                ->filter()
+                ->implode(' ');
+
+            if (! $hasStoredHeadline && $legacyHeadline !== '') {
+                $content['headline'] = $legacyHeadline;
+            }
+
+            unset($content['heading_line_1'], $content['heading_line_2'], $content['heading_line_3']);
+        }
+
         if (isset($content['points']) && is_array($content['points'])) {
             $usedSlugs = [];
 

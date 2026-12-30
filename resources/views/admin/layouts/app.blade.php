@@ -187,7 +187,6 @@
                         && ! in_array(request()->route('section'), [
                             'home.hero',
                             'home.categories',
-                            'home.news',
                             'about.missions',
                             'products.bundles',
                         ], true);

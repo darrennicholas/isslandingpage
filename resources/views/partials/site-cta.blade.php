@@ -24,13 +24,7 @@
     <section class="bg-[#004961] text-white" aria-labelledby="cta-title">
         <div class="mx-auto flex w-full max-w-[1466px] flex-col gap-8 px-5 py-14 sm:px-6 lg:flex-row lg:items-center lg:justify-between lg:px-8 lg:py-16">
             <h2 id="cta-title" class="max-w-[620px] font-serif text-[2.15rem] font-medium leading-[1.15] sm:text-[2.6rem]">
-                {{ $globalCta['heading_line_1'] }}
-                @if (! empty($globalCta['heading_line_2']))
-                    <br class="hidden sm:block"> {{ $globalCta['heading_line_2'] }}
-                @endif
-                @if (! empty($globalCta['heading_line_3']))
-                    <br class="hidden sm:block"> {{ $globalCta['heading_line_3'] }}
-                @endif
+                {{ $globalCta['headline'] ?? '' }}
             </h2>
 
             <div class="flex shrink-0 flex-wrap gap-3">

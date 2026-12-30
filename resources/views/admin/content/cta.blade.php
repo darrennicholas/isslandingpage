@@ -68,20 +68,9 @@
 
                 <div class="mt-5 space-y-5">
                     <div>
-                        <label for="field-heading-1" class="block text-[12px] font-bold text-[#21362D]">{{ __('Judul Bagian / Headline') }} <span class="text-red-500">*</span></label>
-                        <input id="field-heading-1" type="text" name="fields[heading_line_1]" value="{{ old('fields.heading_line_1', $data['heading_line_1'] ?? '') }}" data-preview-target="heading_line_1" class="mt-2 h-11 w-full rounded-[9px] border border-[#DDE7E1] bg-white px-3.5 text-sm text-[#21362D] focus:border-forest-500 focus:outline-none focus:ring-2 focus:ring-forest-500/10">
-                        @error('fields.heading_line_1')<p class="mt-1.5 text-[10px] font-semibold text-red-600">{{ $message }}</p>@enderror
-                    </div>
-
-                    <div class="grid gap-4 sm:grid-cols-2">
-                        <div>
-                            <label for="field-heading-2" class="block text-[12px] font-bold text-[#21362D]">{{ __('Judul Baris 2') }}</label>
-                            <input id="field-heading-2" type="text" name="fields[heading_line_2]" value="{{ old('fields.heading_line_2', $data['heading_line_2'] ?? '') }}" data-preview-target="heading_line_2" class="mt-2 h-11 w-full rounded-[9px] border border-[#DDE7E1] bg-white px-3.5 text-sm text-[#21362D] focus:border-forest-500 focus:outline-none focus:ring-2 focus:ring-forest-500/10">
-                        </div>
-                        <div>
-                            <label for="field-heading-3" class="block text-[12px] font-bold text-[#21362D]">{{ __('Judul Baris 3') }}</label>
-                            <input id="field-heading-3" type="text" name="fields[heading_line_3]" value="{{ old('fields.heading_line_3', $data['heading_line_3'] ?? '') }}" data-preview-target="heading_line_3" class="mt-2 h-11 w-full rounded-[9px] border border-[#DDE7E1] bg-white px-3.5 text-sm text-[#21362D] focus:border-forest-500 focus:outline-none focus:ring-2 focus:ring-forest-500/10">
-                        </div>
+                        <label for="field-headline" class="block text-[12px] font-bold text-[#21362D]">{{ __('Judul Bagian / Headline') }} <span class="text-red-500">*</span></label>
+                        <input id="field-headline" type="text" name="fields[headline]" value="{{ old('fields.headline', $data['headline'] ?? '') }}" data-preview-target="headline" class="mt-2 h-11 w-full rounded-[9px] border border-[#DDE7E1] bg-white px-3.5 text-sm text-[#21362D] focus:border-forest-500 focus:outline-none focus:ring-2 focus:ring-forest-500/10">
+                        @error('fields.headline')<p class="mt-1.5 text-[10px] font-semibold text-red-600">{{ $message }}</p>@enderror
                     </div>
 
                     <div class="rounded-[9px] border border-[#E1E8E3] bg-[#FAFCFB] p-4">
@@ -147,13 +136,7 @@
 
                     <div class="mt-4 rounded-[10px] bg-[#004961] p-5 text-white" data-preview-surface>
                         <h3 class="font-serif text-[22px] font-medium leading-[1.15]">
-                            <span data-preview-output="heading_line_1">{{ $data['heading_line_1'] ?? '' }}</span>
-                            @if (! empty($data['heading_line_2']))
-                                <br><span data-preview-output="heading_line_2">{{ $data['heading_line_2'] }}</span>
-                            @endif
-                            @if (! empty($data['heading_line_3']))
-                                <br><span data-preview-output="heading_line_3">{{ $data['heading_line_3'] }}</span>
-                            @endif
+                            <span data-preview-output="headline">{{ $data['headline'] ?? '' }}</span>
                         </h3>
 
                         <div class="mt-5 flex flex-wrap gap-2">

@@ -55,6 +55,7 @@
                 <section class="rounded-[11px] border border-[#E1E8E3] bg-white p-5 shadow-[0_2px_10px_-6px_rgba(11,51,39,0.15)] sm:p-6">
                     <h2 class="text-[15px] font-extrabold text-forest-950">{{ __('Judul Section') }}</h2>
                     <p class="mt-1 text-[11px] leading-5 text-[#7B8A83]">{{ __('Teks pembuka dan tautan menuju halaman Berita & Artikel.') }}</p>
+                    <div data-content-locale-tabs-slot class="mt-4"></div>
 
                     <div class="mt-5 grid gap-5 sm:grid-cols-2">
                         <div class="sm:col-span-2">

@@ -292,6 +292,47 @@ class AdminContentTest extends TestCase
             ->assertSee('Pratinjau Live CTA');
     }
 
+    public function test_cta_editor_has_single_headline_and_merges_legacy_lines(): void
+    {
+        $admin = User::factory()->admin()->create();
+
+        $this->actingAs($admin)
+            ->get('/admin/konten/home.cta')
+            ->assertOk()
+            ->assertSee('Judul Bagian / Headline')
+            ->assertSee('fields[headline]', false)
+            ->assertDontSee('fields[heading_line_1]', false)
+            ->assertDontSee('fields[heading_line_2]', false)
+            ->assertDontSee('fields[heading_line_3]', false)
+            ->assertDontSee('Judul Baris 2')
+            ->assertDontSee('Judul Baris 3');
+
+        CmsSection::query()->updateOrCreate(
+            ['key' => 'home.cta'],
+            ['data' => [
+                'status' => 'published',
+                'heading_line_1' => 'Legacy Satu',
+                'heading_line_2' => 'Legacy Dua',
+                'heading_line_3' => 'Legacy Tiga',
+                'whatsapp_label' => 'WhatsApp',
+                'whatsapp_url' => 'https://wa.me/6281113910912',
+                'contact_label' => 'Kontak',
+                'contact_url' => '/kontak',
+            ]],
+        );
+
+        $this->assertSame(
+            'Legacy Satu Legacy Dua Legacy Tiga',
+            CmsSection::contentFor('home.cta', 'id')['headline'],
+        );
+        $this->assertArrayNotHasKey('heading_line_1', CmsSection::contentFor('home.cta', 'id'));
+        $this->withSession(['locale' => 'id'])->get('/')->assertOk()->assertSee('Legacy Satu Legacy Dua Legacy Tiga');
+        $this->actingAs($admin)
+            ->get('/admin/konten/home.cta')
+            ->assertOk()
+            ->assertSee('Legacy Satu Legacy Dua Legacy Tiga');
+    }
+
     public function test_cta_content_syncs_to_homepage(): void
     {
         $admin = User::factory()->admin()->create();
@@ -300,9 +341,7 @@ class AdminContentTest extends TestCase
             ->put('/admin/konten/home.cta', [
                 'fields' => [
                     'status' => 'published',
-                    'heading_line_1' => 'CTA Uji Coba',
-                    'heading_line_2' => 'Untuk Fasilitas',
-                    'heading_line_3' => 'Anda',
+                    'headline' => 'CTA Uji Coba Untuk Fasilitas Anda',
                     'whatsapp_label' => 'WhatsApp Uji',
                     'whatsapp_url' => 'https://wa.me/6281113910912',
                     'contact_label' => 'Kontak Uji',
@@ -326,9 +365,7 @@ class AdminContentTest extends TestCase
             ->put('/admin/konten/home.cta', [
                 'fields' => [
                     'status' => 'draft',
-                    'heading_line_1' => 'CTA Draft Uji',
-                    'heading_line_2' => 'Tidak Tampil',
-                    'heading_line_3' => 'Di Beranda',
+                    'headline' => 'CTA Draft Uji Tidak Tampil Di Beranda',
                     'whatsapp_label' => 'WhatsApp',
                     'whatsapp_url' => 'https://wa.me/6281113910912',
                     'contact_label' => 'Kontak',
@@ -1525,7 +1562,6 @@ class AdminContentTest extends TestCase
             '/admin/konten/products.bundles/detail',
             '/admin/konten/visi-misi',
             '/admin/konten/home.categories',
-            '/admin/konten/home.news',
             '/admin/konten/products.bundles',
             '/admin/konten/about.missions',
             '/admin/konten/home.hero',
@@ -1534,6 +1570,45 @@ class AdminContentTest extends TestCase
 
             $this->assertStringNotContainsString('aria-label="Bahasa konten"', $html, $url);
         }
+    }
+
+    public function test_home_news_editor_has_locale_switcher_and_saves_english_content(): void
+    {
+        $admin = User::factory()->admin()->create();
+
+        $this->actingAs($admin)
+            ->get('/admin/konten/home.news')
+            ->assertOk()
+            ->assertSee('data-content-locale-tabs', false)
+            ->assertSee('aria-label="Bahasa konten"', false)
+            ->assertSee('data-content-locale-tabs-slot', false);
+
+        $this->withSession(['cms_content_locale' => 'en'])
+            ->actingAs($admin)
+            ->put('/admin/konten/home.news', [
+                'fields' => [
+                    'status' => 'published',
+                    'title' => 'EN Latest News',
+                    'link_label' => 'EN All News',
+                    'link_url' => '/berita',
+                ],
+                'publication_slugs' => ['mesin-dialisa-untuk-mendukung-terapi-dialisis-rutin'],
+            ])
+            ->assertSessionHasNoErrors();
+
+        $this->assertSame('EN Latest News', CmsSection::contentFor('home.news', 'en')['title']);
+        $this->assertSame('EN All News', CmsSection::contentFor('home.news', 'en')['link_label']);
+        $this->assertSame('Berita Terbaru', CmsSection::contentFor('home.news', 'id')['title']);
+
+        $this->withSession(['locale' => 'en'])->get('/')
+            ->assertOk()
+            ->assertSee('EN Latest News')
+            ->assertSee('EN All News');
+
+        $this->withSession(['locale' => 'id'])->get('/')
+            ->assertOk()
+            ->assertSee('Berita Terbaru')
+            ->assertDontSee('EN Latest News');
     }
 
     public function test_produk_menu_now_has_seven_items(): void

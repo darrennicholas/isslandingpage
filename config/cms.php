@@ -205,9 +205,7 @@ return [
             'icon' => 'chat',
             'defaults' => [
                 'status' => 'published',
-                'heading_line_1' => 'Butuh solusi alat',
-                'heading_line_2' => 'kesehatan untuk fasilitas',
-                'heading_line_3' => 'Anda?',
+                'headline' => 'Butuh solusi alat kesehatan untuk fasilitas Anda?',
                 'whatsapp_label' => 'WhatsApp',
                 'whatsapp_url' => 'https://wa.me/6281113910912',
                 'contact_label' => 'Kontak',
@@ -215,9 +213,7 @@ return [
             ],
             'fields' => [
                 ['name' => 'status', 'label' => 'Status publikasi', 'type' => 'select', 'options' => ['published' => 'Published', 'draft' => 'Draft'], 'rules' => ['required', 'in:published,draft']],
-                ['name' => 'heading_line_1', 'label' => 'Judul baris 1', 'type' => 'text', 'rules' => ['required', 'string', 'max:100']],
-                ['name' => 'heading_line_2', 'label' => 'Judul baris 2', 'type' => 'text', 'rules' => ['nullable', 'string', 'max:100']],
-                ['name' => 'heading_line_3', 'label' => 'Judul baris 3', 'type' => 'text', 'rules' => ['nullable', 'string', 'max:100']],
+                ['name' => 'headline', 'label' => 'Judul Bagian / Headline', 'type' => 'text', 'rules' => ['required', 'string', 'max:300']],
                 ['name' => 'whatsapp_label', 'label' => 'Label tombol WhatsApp', 'type' => 'text', 'rules' => ['nullable', 'string', 'max:60']],
                 ['name' => 'whatsapp_url', 'label' => 'URL WhatsApp', 'type' => 'text', 'rules' => ['nullable', 'string', 'max:255']],
                 ['name' => 'contact_label', 'label' => 'Label tombol kontak', 'type' => 'text', 'rules' => ['nullable', 'string', 'max:60']],

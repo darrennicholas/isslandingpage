@@ -169,9 +169,7 @@ class LandingCmsFullSyncTest extends TestCase
         $this->assertSees('/', ['SYNC-HOMENEWS-MASTER-UPDATED']);
 
         $this->putSection('home.cta', [
-            'heading_line_1' => 'SYNC-CTA-1',
-            'heading_line_2' => 'SYNC-CTA-2',
-            'heading_line_3' => 'SYNC-CTA-3',
+            'headline' => 'SYNC-CTA-1 SYNC-CTA-2 SYNC-CTA-3',
             'whatsapp_label' => 'SYNC-CTA-WA',
             'whatsapp_url' => 'https://wa.me/628111',
             'contact_label' => 'SYNC-CTA-CONTACT',
@@ -988,12 +986,12 @@ class LandingCmsFullSyncTest extends TestCase
         $this->assertSees('/', ['SYNC-INFO-ADDRESS', 'SYNC-INFO-PHONE', 'sync-info@example.com', 'SYNC-INFO-WA']);
 
         $this->putSection('home.cta', [
-            'status' => 'published', 'heading_line_1' => 'SYNC-CTA-1', 'heading_line_2' => 'SYNC-CTA-2',
-            'heading_line_3' => 'SYNC-CTA-3', 'whatsapp_label' => 'SYNC-CTA-WA', 'whatsapp_url' => 'https://wa.me/628222',
+            'status' => 'published', 'headline' => 'SYNC-CTA-1 SYNC-CTA-2 SYNC-CTA-3',
+            'whatsapp_label' => 'SYNC-CTA-WA', 'whatsapp_url' => 'https://wa.me/628222',
             'contact_label' => 'SYNC-CTA-CONTACT', 'contact_url' => '/kontak',
         ]);
         $this->assertSees('/', ['SYNC-CTA-1', 'SYNC-CTA-2', 'SYNC-CTA-3', 'SYNC-CTA-WA', 'SYNC-CTA-CONTACT', 'https://wa.me/628222']);
-        $this->putSection('home.cta', ['status' => 'draft', 'heading_line_1' => 'SYNC-CTA-1']);
+        $this->putSection('home.cta', ['status' => 'draft', 'headline' => 'SYNC-CTA-1']);
         $this->withSession(['locale' => 'id'])->get('/')->assertDontSee('SYNC-CTA-1');
 
         $this->putSection('contact.social', [
