@@ -192,25 +192,14 @@
                                         <label class="block text-[10px] font-bold text-[#4B5B54]">{{ __('Jumlah Lokasi') }}</label>
                                         <input type="number" name="points[{{ $index }}][count]" value="{{ $point['count'] ?? 0 }}" min="0" data-point-field="count" data-point-index="{{ $index }}" class="mt-1.5 h-10 w-full rounded-[7px] border border-[#DDE7E1] bg-white px-3 text-sm text-[#21362D] focus:border-forest-500 focus:outline-none focus:ring-2 focus:ring-forest-500/10">
                                     </div>
-                                    <div>
-                                        <label class="block text-[10px] font-bold text-[#4B5B54]">{{ __('Posisi Kiri (%)') }}</label>
-                                        <input type="number" step="0.1" min="0" max="100" name="points[{{ $index }}][left]" value="{{ $point['left'] ?? 0 }}" data-point-field="left" data-point-index="{{ $index }}" class="mt-1.5 h-10 w-full rounded-[7px] border border-[#DDE7E1] bg-white px-3 text-sm text-[#21362D] focus:border-forest-500 focus:outline-none focus:ring-2 focus:ring-forest-500/10">
-                                    </div>
-                                    <div>
-                                        <label class="block text-[10px] font-bold text-[#4B5B54]">{{ __('Posisi Atas (%)') }}</label>
-                                        <input type="number" step="0.1" min="0" max="100" name="points[{{ $index }}][top]" value="{{ $point['top'] ?? 0 }}" data-point-field="top" data-point-index="{{ $index }}" class="mt-1.5 h-10 w-full rounded-[7px] border border-[#DDE7E1] bg-white px-3 text-sm text-[#21362D] focus:border-forest-500 focus:outline-none focus:ring-2 focus:ring-forest-500/10">
-                                    </div>
                                 </div>
-
-                                <label class="mt-3 inline-flex items-center gap-2 text-[10px] font-semibold text-[#5F7068]">
-                                    <input type="checkbox" name="points[{{ $index }}][active]" value="1" data-point-active @checked(! empty($point['active'])) class="h-3.5 w-3.5 rounded border-[#C9D8D1] text-forest-700 focus:ring-forest-500/20">
-                                    {{ __('Jadikan titik aktif') }}
-                                </label>
+                                <input type="hidden" name="points[{{ $index }}][left]" value="{{ $point['left'] ?? 0 }}" data-point-field="left" data-point-index="{{ $index }}">
+                                <input type="hidden" name="points[{{ $index }}][top]" value="{{ $point['top'] ?? 0 }}" data-point-field="top" data-point-index="{{ $index }}">
                             </div>
                         @endforeach
                     </div>
 
-                    <p class="mt-3 text-[10px] leading-4 text-[#8C9B94]">{{ __('Posisi titik menggunakan persentase terhadap gambar peta. Titik baru akan tampil di pratinjau setelah disimpan.') }}</p>
+                    <p class="mt-3 text-[10px] leading-4 text-[#8C9B94]">{{ __('Klik peta di panel pratinjau untuk menambah titik, lalu seret titik untuk mengatur posisinya. Titik juga bisa digeser dengan tombol panah saat dipilih.') }}</p>
                 </div>
 
                 <div class="mt-6">
@@ -250,20 +239,19 @@
                         <p class="mt-2 font-serif text-[17px] font-semibold leading-tight text-forest-950" data-preview-output="title_line_1">{{ $data['title_line_1'] ?? '' }}</p>
                         <p class="mt-3 text-[10px] leading-5 text-[#7B8A83]" data-preview-output="paragraph">{{ $data['paragraph'] ?? '' }}</p>
 
-                        <div class="relative mt-4 h-[140px] w-full overflow-hidden rounded-[7px] border border-[#E1E8E3] bg-white" data-map-preview>
-                            <img src="{{ asset($data['map_image']) }}" alt="" class="absolute inset-0 h-full w-full object-contain" data-map-preview-image>
+                        <div class="relative mt-4 aspect-[1876/861] w-full cursor-crosshair overflow-hidden rounded-[7px] border border-[#E1E8E3] bg-white" data-map-preview aria-label="{{ __('Klik peta untuk menambah titik, seret titik untuk mengatur posisi') }}">
+                            <img src="{{ asset($data['map_image']) }}" alt="" class="pointer-events-none absolute inset-0 h-full w-full object-contain" data-map-preview-image>
                             <div data-preview-points class="absolute inset-0">
                                 @foreach ($points as $index => $point)
                                     <button
                                         type="button"
-                                        class="absolute h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white bg-forest-500 shadow transition after:absolute after:-inset-2 after:rounded-full after:content-[''] hover:scale-125 focus:outline-none focus:ring-2 focus:ring-forest-700/40"
+                                        class="absolute h-3 w-3 -translate-x-1/2 -translate-y-1/2 cursor-grab touch-none rounded-full border-2 border-white bg-forest-500 shadow transition after:absolute after:-inset-2 after:rounded-full after:content-[''] hover:scale-125 focus:outline-none focus:ring-2 focus:ring-forest-700/40 active:cursor-grabbing"
                                         style="left: {{ $point['left'] ?? 50 }}%; top: {{ $point['top'] ?? 50 }}%"
                                         data-preview-point="{{ $index }}"
                                         data-point-name="{{ $point['name'] ?? '' }}"
                                         data-point-count="{{ $point['count'] ?? 0 }}"
                                         title="{{ $point['name'] ?? '' }} · {{ $point['count'] ?? 0 }} {{ __('lokasi') }}"
                                         aria-label="{{ $point['name'] ?? '' }} · {{ $point['count'] ?? 0 }} {{ __('lokasi') }}"
-                                        aria-pressed="false"
                                     ></button>
                                 @endforeach
                             </div>
@@ -295,7 +283,7 @@
                         </div>
                     </div>
 
-                    <p class="mt-3 text-[10px] leading-4 text-[#8C9B94]">{{ __('Pratinjau mengikuti komponen Jangkauan Kami di beranda. Perubahan titik baru tampil setelah disimpan.') }}</p>
+                    <p class="mt-3 text-[10px] leading-4 text-[#8C9B94]">{{ __('Pratinjau mengikuti komponen Jangkauan Kami di beranda. Klik peta untuk menambah titik dan seret titik untuk mengatur posisi sebelum disimpan.') }}</p>
                 </div>
 
                 <div class="rounded-[11px] border border-[#E1E8E3] bg-white p-5 shadow-[0_2px_10px_-6px_rgba(11,51,39,0.15)]">
@@ -332,20 +320,9 @@
                     <label class="block text-[10px] font-bold text-[#4B5B54]">{{ __('Jumlah Lokasi') }}</label>
                     <input type="number" name="points[__INDEX__][count]" value="0" min="0" data-point-field="count" data-point-index="__INDEX__" class="mt-1.5 h-10 w-full rounded-[7px] border border-[#DDE7E1] bg-white px-3 text-sm text-[#21362D] focus:border-forest-500 focus:outline-none focus:ring-2 focus:ring-forest-500/10">
                 </div>
-                <div>
-                    <label class="block text-[10px] font-bold text-[#4B5B54]">{{ __('Posisi Kiri (%)') }}</label>
-                    <input type="number" step="0.1" min="0" max="100" name="points[__INDEX__][left]" value="50" data-point-field="left" data-point-index="__INDEX__" class="mt-1.5 h-10 w-full rounded-[7px] border border-[#DDE7E1] bg-white px-3 text-sm text-[#21362D] focus:border-forest-500 focus:outline-none focus:ring-2 focus:ring-forest-500/10">
-                </div>
-                <div>
-                    <label class="block text-[10px] font-bold text-[#4B5B54]">{{ __('Posisi Atas (%)') }}</label>
-                    <input type="number" step="0.1" min="0" max="100" name="points[__INDEX__][top]" value="50" data-point-field="top" data-point-index="__INDEX__" class="mt-1.5 h-10 w-full rounded-[7px] border border-[#DDE7E1] bg-white px-3 text-sm text-[#21362D] focus:border-forest-500 focus:outline-none focus:ring-2 focus:ring-forest-500/10">
-                </div>
             </div>
-
-            <label class="mt-3 inline-flex items-center gap-2 text-[10px] font-semibold text-[#5F7068]">
-                <input type="checkbox" name="points[__INDEX__][active]" value="1" data-point-active class="h-3.5 w-3.5 rounded border-[#C9D8D1] text-forest-700 focus:ring-forest-500/20">
-                {{ __('Jadikan titik aktif') }}
-            </label>
+            <input type="hidden" name="points[__INDEX__][left]" value="50" data-point-field="left" data-point-index="__INDEX__">
+            <input type="hidden" name="points[__INDEX__][top]" value="50" data-point-field="top" data-point-index="__INDEX__">
         </div>
     </template>
 
@@ -381,12 +358,17 @@
 
         const pointsContainer = document.querySelector('[data-points]');
         const pointTemplate = document.getElementById('point-row-template');
+        const previewMap = document.querySelector('[data-map-preview]');
         const previewPoints = document.querySelector('[data-preview-points]');
         const previewCityCounts = [...document.querySelectorAll('[data-preview-city-count]')];
         const pointNameOutput = document.querySelector('[data-preview-point-name]');
         const pointCountOutput = document.querySelector('[data-preview-point-count]');
         let pointIndex = {{ count($points) }};
         let selectedPointIndex = null;
+        let draggingPoint = null;
+        let lastDragEndedAt = 0;
+
+        const clampPercent = (value) => Math.min(100, Math.max(0, Number.isFinite(Number(value)) ? Number(value) : 0));
 
         const updatePointCount = () => {
             const count = pointsContainer?.querySelectorAll('[data-point-row]').length ?? 0;
@@ -450,47 +432,137 @@
             if (selectedPointIndex === Number(index)) updateSelectedPointInfo();
         };
 
-        const bindPointPosition = (input) => {
-            const index = input.dataset.pointIndex;
+        const setPointPosition = (index, left, top) => {
+            const nextLeft = clampPercent(left);
+            const nextTop = clampPercent(top);
+            const leftInput = pointInput(index, 'left');
+            const topInput = pointInput(index, 'top');
+
+            if (leftInput) leftInput.value = nextLeft.toFixed(1);
+            if (topInput) topInput.value = nextTop.toFixed(1);
+
             const dot = document.querySelector(`[data-preview-point="${index}"]`);
-            if (!dot) return;
-            if (input.dataset.pointField === 'left') dot.style.left = `${input.value}%`;
-            if (input.dataset.pointField === 'top') dot.style.top = `${input.value}%`;
+            if (dot) {
+                dot.style.left = `${nextLeft}%`;
+                dot.style.top = `${nextTop}%`;
+            }
         };
 
-        document.querySelectorAll('[data-point-field]').forEach((input) => {
-            input.addEventListener('input', () => {
-                bindPointPosition(input);
-                syncPointMeta(input);
-            });
-        });
+        const appendPointRow = (left = 50, top = 50) => {
+            if (!pointsContainer || !pointTemplate || !previewPoints) return;
+
+            const index = pointIndex++;
+            const clampedLeft = clampPercent(left);
+            const clampedTop = clampPercent(top);
+            pointsContainer.insertAdjacentHTML('beforeend', pointTemplate.innerHTML.replaceAll('__INDEX__', String(index)));
+
+            const row = pointsContainer.querySelector(`[data-point-row][data-point-index="${index}"]`);
+            const leftInput = row?.querySelector('[data-point-field="left"]');
+            const topInput = row?.querySelector('[data-point-field="top"]');
+
+            if (leftInput) leftInput.value = clampedLeft.toFixed(1);
+            if (topInput) topInput.value = clampedTop.toFixed(1);
+
+            previewPoints.insertAdjacentHTML(
+                'beforeend',
+                `<button type="button" class="absolute h-3 w-3 -translate-x-1/2 -translate-y-1/2 cursor-grab touch-none rounded-full border-2 border-white bg-forest-500 shadow transition after:absolute after:-inset-2 after:rounded-full after:content-[''] hover:scale-125 focus:outline-none focus:ring-2 focus:ring-forest-700/40 active:cursor-grabbing" style="left: ${clampedLeft}%; top: ${clampedTop}%" data-preview-point="${index}" data-point-name="" data-point-count="0" title="Titik baru · 0 lokasi" aria-label="Titik baru · 0 lokasi" aria-pressed="false"></button>`,
+            );
+
+            updatePointCount();
+            selectPreviewPoint(index);
+            row?.querySelector('[data-point-field="name"]')?.focus();
+        };
+
+        const mapPositionFromEvent = (event) => {
+            if (!previewMap) return { left: 50, top: 50 };
+
+            const rect = previewMap.getBoundingClientRect();
+            if (rect.width === 0 || rect.height === 0) return { left: 50, top: 50 };
+
+            return {
+                left: clampPercent(((event.clientX - rect.left) / rect.width) * 100),
+                top: clampPercent(((event.clientY - rect.top) / rect.height) * 100),
+            };
+        };
 
         previewPoints?.addEventListener('click', (event) => {
             const dot = event.target.closest('[data-preview-point]');
             if (dot) selectPreviewPoint(dot.dataset.previewPoint);
         });
 
-        document.querySelector('[data-add-point]')?.addEventListener('click', () => {
-            if (!pointsContainer || !pointTemplate) return;
-            const index = pointIndex++;
-            pointsContainer.insertAdjacentHTML('beforeend', pointTemplate.innerHTML.replaceAll('__INDEX__', String(index)));
-            previewPoints?.insertAdjacentHTML('beforeend', `<button type="button" class="absolute h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white bg-forest-500 shadow transition after:absolute after:-inset-2 after:rounded-full after:content-[''] hover:scale-125 focus:outline-none focus:ring-2 focus:ring-forest-700/40" style="left: 50%; top: 50%" data-preview-point="${index}" data-point-name="" data-point-count="0" title="Titik baru · 0 lokasi" aria-label="Titik baru · 0 lokasi" aria-pressed="false"></button>`);
-            updatePointCount();
+        previewPoints?.addEventListener('pointerdown', (event) => {
+            const dot = event.target.closest('[data-preview-point]');
+            if (!dot || event.button !== 0) return;
+
+            event.preventDefault();
+            event.stopPropagation();
+            draggingPoint = { index: Number(dot.dataset.previewPoint), pointerId: event.pointerId, moved: false };
+            dot.setPointerCapture?.(event.pointerId);
+            selectPreviewPoint(dot.dataset.previewPoint);
+        });
+
+        window.addEventListener('pointermove', (event) => {
+            if (!draggingPoint || event.pointerId !== draggingPoint.pointerId) return;
+
+            const position = mapPositionFromEvent(event);
+            setPointPosition(draggingPoint.index, position.left, position.top);
+            draggingPoint.moved = true;
+        });
+
+        const finishDragging = (event) => {
+            if (!draggingPoint || event.pointerId !== draggingPoint.pointerId) return;
+
+            if (draggingPoint.moved) lastDragEndedAt = Date.now();
+            draggingPoint = null;
+        };
+
+        window.addEventListener('pointerup', finishDragging);
+        window.addEventListener('pointercancel', finishDragging);
+
+        previewMap?.addEventListener('click', (event) => {
+            if (event.target.closest('[data-preview-point]')) return;
+            if (Date.now() - lastDragEndedAt < 150) return;
+
+            const position = mapPositionFromEvent(event);
+            appendPointRow(position.left, position.top);
+        });
+
+        previewPoints?.addEventListener('keydown', (event) => {
+            const dot = event.target.closest('[data-preview-point]');
+            if (!dot) return;
+
+            const directions = {
+                ArrowLeft: [-1, 0],
+                ArrowRight: [1, 0],
+                ArrowUp: [0, -1],
+                ArrowDown: [0, 1],
+            };
+            const direction = directions[event.key];
+            if (!direction) return;
+
+            event.preventDefault();
+            const index = Number(dot.dataset.previewPoint);
+            const step = event.shiftKey ? 0.5 : 1;
+            const currentLeft = Number(pointInput(index, 'left')?.value ?? 50);
+            const currentTop = Number(pointInput(index, 'top')?.value ?? 50);
+            setPointPosition(index, currentLeft + direction[0] * step, currentTop + direction[1] * step);
             selectPreviewPoint(index);
         });
+
+        document.querySelector('[data-add-point]')?.addEventListener('click', () => appendPointRow(50, 50));
 
         pointsContainer?.addEventListener('input', (event) => {
             const input = event.target;
             if (!input.matches('[data-point-field]')) return;
-            bindPointPosition(input);
-            syncPointMeta(input);
-        });
 
-        pointsContainer?.addEventListener('change', (event) => {
-            if (!event.target.matches('[data-point-active]') || !event.target.checked) return;
-            pointsContainer.querySelectorAll('[data-point-active]').forEach((checkbox) => {
-                if (checkbox !== event.target) checkbox.checked = false;
-            });
+            if (['left', 'top'].includes(input.dataset.pointField)) {
+                const left = input.dataset.pointField === 'left' ? input.value : pointInput(input.dataset.pointIndex, 'left')?.value;
+                const top = input.dataset.pointField === 'top' ? input.value : pointInput(input.dataset.pointIndex, 'top')?.value;
+                setPointPosition(input.dataset.pointIndex, left, top);
+                return;
+            }
+
+            syncPointMeta(input);
         });
 
         pointsContainer?.addEventListener('click', (event) => {
@@ -513,9 +585,7 @@
             }
         });
 
-        const initialPointIndex = pointsContainer?.querySelector('[data-point-active]:checked')?.dataset.pointIndex
-            ?? previewPoints?.querySelector('[data-preview-point]')?.dataset.previewPoint
-            ?? null;
+        const initialPointIndex = previewPoints?.querySelector('[data-preview-point]')?.dataset.previewPoint ?? null;
         selectPreviewPoint(initialPointIndex);
 
         const previewSurface = document.querySelector('[data-preview-surface]');

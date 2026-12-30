@@ -122,29 +122,6 @@
                 </div>
             </section>
 
-            <section class="rounded-[11px] border border-[#E1E8E3] bg-white p-5 shadow-[0_2px_10px_-6px_rgba(11,51,39,0.15)] sm:p-6">
-                <h2 class="text-[15px] font-extrabold text-forest-950">{{ __('Tampilan Section Temukan Lainnya') }}</h2>
-                <p class="mt-1 text-[11px] leading-5 text-[#7B8A83]">{{ __('Atur teks section produk terkait di bawah detail produk. Nama kategori produk otomatis ditambahkan setelah judul.') }}</p>
-
-                <div class="mt-5 grid gap-4 sm:grid-cols-2">
-                    <div>
-                        <label for="field-detail-related-eyebrow" class="block text-[11px] font-bold text-[#21362D]">{{ __('Teks Kecil di Atas Judul') }}</label>
-                        <input id="field-detail-related-eyebrow" type="text" name="fields[detail_related_eyebrow]" value="{{ old('fields.detail_related_eyebrow', $data['detail_related_eyebrow'] ?? '') }}" class="mt-1.5 h-10 w-full rounded-[7px] border border-[#DDE7E1] bg-white px-3 text-sm text-[#21362D] focus:border-forest-500 focus:outline-none focus:ring-2 focus:ring-forest-500/10">
-                        @error('fields.detail_related_eyebrow')<p class="mt-1 text-[10px] font-semibold text-red-600">{{ $message }}</p>@enderror
-                    </div>
-                    <div>
-                        <label for="field-detail-related-title-prefix" class="block text-[11px] font-bold text-[#21362D]">{{ __('Judul Section (Awalan)') }}</label>
-                        <input id="field-detail-related-title-prefix" type="text" name="fields[detail_related_title_prefix]" value="{{ old('fields.detail_related_title_prefix', $data['detail_related_title_prefix'] ?? '') }}" class="mt-1.5 h-10 w-full rounded-[7px] border border-[#DDE7E1] bg-white px-3 text-sm text-[#21362D] focus:border-forest-500 focus:outline-none focus:ring-2 focus:ring-forest-500/10">
-                        @error('fields.detail_related_title_prefix')<p class="mt-1 text-[10px] font-semibold text-red-600">{{ $message }}</p>@enderror
-                    </div>
-                    <div class="sm:col-span-2">
-                        <label for="field-detail-related-link-label" class="block text-[11px] font-bold text-[#21362D]">{{ __('Label Tautan Kartu Produk Terkait') }}</label>
-                        <input id="field-detail-related-link-label" type="text" name="fields[detail_related_link_label]" value="{{ old('fields.detail_related_link_label', $data['detail_related_link_label'] ?? '') }}" class="mt-1.5 h-10 w-full rounded-[7px] border border-[#DDE7E1] bg-white px-3 text-sm text-[#21362D] focus:border-forest-500 focus:outline-none focus:ring-2 focus:ring-forest-500/10">
-                        @error('fields.detail_related_link_label')<p class="mt-1 text-[10px] font-semibold text-red-600">{{ $message }}</p>@enderror
-                    </div>
-                </div>
-            </section>
-
             <x-cms-status-actions
                 :status="$item['status'] ?? 'published'"
                 status-field="item[status]"

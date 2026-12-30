@@ -161,15 +161,28 @@ Route::get('/produk/{slug}', function (string $slug) {
 })->name('product.show');
 
 Route::get('/bundling/{item}', function (int $item) {
-    $bundle = collect(CmsSection::bundleItems(CmsSection::content('products.bundles')))
+    $bundlesData = CmsSection::content('products.bundles');
+    abort_if(($bundlesData['status'] ?? 'published') !== 'published', 404);
+
+    $bundle = collect(CmsSection::bundleItems($bundlesData))
         ->firstWhere('id', $item);
 
     abort_if($bundle === null || ($bundle['status'] ?? 'published') !== 'published', 404);
 
-    $products = collect(config('products.details'))
-        ->filter(fn (array $product): bool => $product['category'] === 'Hemodialisa');
-    $featuredProduct = config('products.details.mk-hd2');
-    $allProducts = collect(config('products.details'));
+    $catalogData = CmsSection::content('products.catalog');
+    $catalogProducts = collect(CmsSection::catalogProducts($catalogData));
+    $allProducts = collect(CmsSection::productDetailRecords(
+        CmsSection::content('products.detail'),
+        $catalogData,
+        CmsSection::content('products.categories'),
+    ))->filter(fn (array $product): bool => ($product['status'] ?? 'published') === 'published');
+    $products = $allProducts->filter(fn (array $product): bool => ($product['category'] ?? '') === 'Hemodialisa');
+    $featuredCatalogProduct = $catalogProducts->first(
+        fn (array $product): bool => ($product['config_slug'] ?? $product['slug']) === 'mk-hd2' && $allProducts->has($product['slug'])
+    ) ?? $catalogProducts->first(fn (array $product): bool => $allProducts->has($product['slug']));
+    $featuredProduct = $featuredCatalogProduct !== null
+        ? $allProducts[$featuredCatalogProduct['slug']]
+        : ['image' => 'images/products/mk-hd2-product.png', 'brand' => 'MK Cells'];
     $selectedDiscoverProducts = collect([1, 2, 3])
         ->map(fn (int $index): string => (string) ($bundle["discover_product_{$index}"] ?? ''))
         ->filter(fn (string $slug): bool => $allProducts->has($slug))
@@ -177,7 +190,7 @@ Route::get('/bundling/{item}', function (int $item) {
         ->values();
     $discoverProducts = $selectedDiscoverProducts->isNotEmpty()
         ? $selectedDiscoverProducts->mapWithKeys(fn (string $slug): array => [$slug => $allProducts[$slug]])
-        : $products;
+        : ($products->isNotEmpty() ? $products : $allProducts);
 
     return view('bundle-show', compact('bundle', 'featuredProduct', 'products', 'discoverProducts'));
 })->whereNumber('item')->name('bundle.show');

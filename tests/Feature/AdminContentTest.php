@@ -997,6 +997,19 @@ class AdminContentTest extends TestCase
                     'email_label' => 'info@example.com',
                     'whatsapp_label' => 'INFO WA',
                     'whatsapp_url' => 'https://wa.me/628111',
+                ],
+            ])
+            ->assertSessionHasNoErrors();
+
+        $this->actingAs($admin)
+            ->put('/admin/konten/contact.location', [
+                'fields' => [
+                    'status' => 'published',
+                    'eyebrow' => 'Lokasi',
+                    'title' => 'Lokasi Uji',
+                    'description' => 'Deskripsi lokasi',
+                    'latitude' => '-6.1528',
+                    'longitude' => '106.7068',
                     'maps_url' => 'https://maps.google.com/?q=test',
                     'map_image_alt' => 'INFO MAP ALT',
                 ],
@@ -1008,15 +1021,21 @@ class AdminContentTest extends TestCase
             ->assertOk()
             ->assertDontSee('fields[phone_url]', false)
             ->assertDontSee('fields[email_url]', false)
-            ->assertDontSee('fields[map_image]', false);
+            ->assertDontSee('fields[map_image]', false)
+            ->assertDontSee('fields[maps_url]', false)
+            ->assertDontSee('fields[map_image_alt]', false);
 
         $this->get('/kontak')
             ->assertOk()
             ->assertSee('INFO WA')
             ->assertSee('href="https://wa.me/628111"', false)
-            ->assertSee('href="https://maps.google.com/?q=test"', false)
+            ->assertSee('title="INFO MAP ALT"', false)
             ->assertSee('href="mailto:info@example.com"', false)
             ->assertSee('href="tel:0215550100"', false);
+
+        $this->get('/')
+            ->assertOk()
+            ->assertSee('href="https://maps.google.com/?q=test"', false);
 
         $this->actingAs($admin)
             ->get('/admin/konten/contact.reach')
@@ -1077,6 +1096,19 @@ class AdminContentTest extends TestCase
                     'email_label' => 'baru@example.com',
                     'whatsapp_label' => 'INFO WA BARU',
                     'whatsapp_url' => 'https://wa.me/628333',
+                ],
+            ])
+            ->assertSessionHasNoErrors();
+
+        $this->actingAs($admin)
+            ->put('/admin/konten/contact.location', [
+                'fields' => [
+                    'status' => 'published',
+                    'eyebrow' => 'Lokasi',
+                    'title' => 'Lokasi Uji',
+                    'description' => 'Deskripsi lokasi',
+                    'latitude' => '-6.1528',
+                    'longitude' => '106.7068',
                     'maps_url' => 'https://maps.google.com/?q=baru',
                     'map_image_alt' => 'INFO MAP ALT BARU',
                 ],
@@ -1089,10 +1121,10 @@ class AdminContentTest extends TestCase
             ->assertSee('INFO PHONE BARU')
             ->assertSee('baru@example.com')
             ->assertSee('INFO WA BARU')
+            ->assertSee('title="INFO MAP ALT BARU"', false)
             ->assertSee('href="mailto:baru@example.com"', false)
             ->assertSee('href="tel:0217770100"', false)
-            ->assertSee('href="https://wa.me/628333"', false)
-            ->assertSee('href="https://maps.google.com/?q=baru"', false);
+            ->assertSee('href="https://wa.me/628333"', false);
 
         $this->actingAs($admin)
             ->get('/admin/konten/contact.reach')
@@ -1113,8 +1145,6 @@ class AdminContentTest extends TestCase
                     'email_label' => 'draft@example.com',
                     'whatsapp_label' => 'DRAFT WA',
                     'whatsapp_url' => 'https://wa.me/628999',
-                    'maps_url' => 'https://maps.google.com/?q=draft',
-                    'map_image_alt' => 'DRAFT MAP ALT',
                 ],
             ])
             ->assertSessionHasNoErrors();
@@ -1123,15 +1153,161 @@ class AdminContentTest extends TestCase
             ->assertOk()
             ->assertDontSee('DRAFT INFO ADDRESS')
             ->assertDontSee('DRAFT PHONE')
-            ->assertDontSee('DRAFT WA')
-            ->assertDontSee('https://maps.google.com/?q=draft', false);
+            ->assertDontSee('DRAFT WA');
 
         $this->get('/kontak')
             ->assertOk()
             ->assertDontSee('DRAFT INFO ADDRESS')
             ->assertDontSee('DRAFT PHONE')
-            ->assertDontSee('DRAFT WA')
-            ->assertDontSee('https://maps.google.com/?q=draft', false);
+            ->assertDontSee('DRAFT WA');
+    }
+
+    public function test_contact_location_map_syncs_to_contact_page_and_footer_with_auto_link(): void
+    {
+        $admin = User::factory()->admin()->create();
+
+        $this->actingAs($admin)
+            ->put('/admin/konten/contact.location', [
+                'fields' => [
+                    'status' => 'published',
+                    'eyebrow' => 'Lokasi',
+                    'title' => 'Lokasi Peta Uji',
+                    'description' => 'Deskripsi peta uji',
+                    'latitude' => '-6.2',
+                    'longitude' => '106.8',
+                    'maps_url' => '',
+                    'map_image_alt' => 'PETA LOKASI UJI',
+                ],
+            ])
+            ->assertSessionHasNoErrors();
+
+        $this->get('/kontak')
+            ->assertOk()
+            ->assertSee('Lokasi Peta Uji')
+            ->assertSee('title="PETA LOKASI UJI"', false)
+            ->assertSee('q=-6.2%2C106.8', false);
+
+        $this->get('/')
+            ->assertOk()
+            ->assertSee('title="PETA LOKASI UJI"', false)
+            ->assertSee('href="https://maps.google.com/?q=-6.2%2C106.8"', false);
+
+        $this->actingAs($admin)
+            ->put('/admin/konten/contact.location', [
+                'fields' => [
+                    'status' => 'published',
+                    'eyebrow' => 'Lokasi',
+                    'title' => 'Lokasi Peta Uji',
+                    'description' => 'Deskripsi peta uji',
+                    'latitude' => '-6.2',
+                    'longitude' => '106.8',
+                    'maps_url' => 'https://maps.google.com/?q=custom-map',
+                    'map_image_alt' => 'PETA LOKASI UJI',
+                ],
+            ])
+            ->assertSessionHasNoErrors();
+
+        $this->get('/')
+            ->assertOk()
+            ->assertSee('href="https://maps.google.com/?q=custom-map"', false);
+    }
+
+    public function test_draft_contact_location_hides_map_from_footer(): void
+    {
+        $admin = User::factory()->admin()->create();
+
+        $this->actingAs($admin)
+            ->put('/admin/konten/contact.location', [
+                'fields' => [
+                    'status' => 'draft',
+                    'eyebrow' => 'Lokasi',
+                    'title' => 'Lokasi Draft Uji',
+                    'description' => 'Deskripsi lokasi draft',
+                    'latitude' => '-6.2',
+                    'longitude' => '106.8',
+                    'maps_url' => 'https://maps.google.com/?q=draft-location',
+                    'map_image_alt' => 'PETA DRAFT',
+                ],
+            ])
+            ->assertSessionHasNoErrors();
+
+        $this->get('/')
+            ->assertOk()
+            ->assertDontSee('https://maps.google.com/?q=draft-location', false)
+            ->assertDontSee('title="PETA DRAFT"', false);
+
+        $this->get('/kontak')
+            ->assertOk()
+            ->assertDontSee('Lokasi Draft Uji')
+            ->assertDontSee('title="PETA DRAFT"', false);
+    }
+
+    public function test_invalid_contact_location_coordinates_and_map_url_are_rejected(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $payload = [
+            'fields' => [
+                'status' => 'published',
+                'eyebrow' => 'Lokasi',
+                'title' => 'Lokasi Validasi',
+                'description' => 'Deskripsi',
+                'latitude' => '-6.1528',
+                'longitude' => '106.7068',
+                'maps_url' => '',
+                'map_image_alt' => 'Peta',
+            ],
+        ];
+
+        $invalidLatitude = $payload;
+        $invalidLatitude['fields']['latitude'] = '91';
+        $this->actingAs($admin)
+            ->put('/admin/konten/contact.location', $invalidLatitude)
+            ->assertSessionHasErrors('fields.latitude');
+
+        $invalidLongitude = $payload;
+        $invalidLongitude['fields']['longitude'] = '-181';
+        $this->actingAs($admin)
+            ->put('/admin/konten/contact.location', $invalidLongitude)
+            ->assertSessionHasErrors('fields.longitude');
+
+        $invalidMapsUrl = $payload;
+        $invalidMapsUrl['fields']['maps_url'] = 'javascript:alert(1)';
+        $this->actingAs($admin)
+            ->put('/admin/konten/contact.location', $invalidMapsUrl)
+            ->assertSessionHasErrors('fields.maps_url');
+    }
+
+    public function test_contact_location_editor_has_google_maps_url_import_and_live_preview(): void
+    {
+        $admin = User::factory()->admin()->create();
+
+        $this->actingAs($admin)
+            ->get('/admin/konten/contact.location')
+            ->assertOk()
+            ->assertSee('data-map-url-import', false)
+            ->assertSee('data-map-url-apply', false)
+            ->assertSee('data-live-map-preview', false)
+            ->assertSee('data-live-map-link', false)
+            ->assertSee('fields[maps_url]', false)
+            ->assertSee('fields[map_image_alt]', false);
+    }
+
+    public function test_distribution_editor_uses_visual_map_points_without_percentage_inputs(): void
+    {
+        $admin = User::factory()->admin()->create();
+
+        $this->actingAs($admin)
+            ->get('/admin/konten/home.distribution')
+            ->assertOk()
+            ->assertSee('data-map-preview', false)
+            ->assertSee('data-preview-points', false)
+            ->assertSee('name="points[0][left]"', false)
+            ->assertSee('name="points[0][top]"', false)
+            ->assertSee('type="hidden" name="points[0][left]"', false)
+            ->assertSee('type="hidden" name="points[0][top]"', false)
+            ->assertDontSee('Posisi Kiri (%)')
+            ->assertDontSee('Posisi Atas (%)')
+            ->assertDontSee('Jadikan titik aktif');
     }
 
     public function test_distribution_uses_single_headline_and_merges_legacy_subtitle(): void
@@ -1146,7 +1322,7 @@ class AdminContentTest extends TestCase
                 'title_line_1' => 'Menjangkau fasilitas kesehatan',
                 'title_line_2' => 'di seluruh nusantara',
                 'paragraph' => 'Paragraf distribusi',
-                'points' => [['name' => 'Jakarta', 'count' => 42, 'left' => 32, 'top' => 62, 'active' => true]],
+                'points' => [['name' => 'Jakarta', 'count' => 42, 'left' => 32, 'top' => 62]],
             ]],
         );
 
@@ -1181,12 +1357,13 @@ class AdminContentTest extends TestCase
                 'stat_4_suffix' => '',
                 'stat_4_label' => 'jam respons teknis',
             ],
-            'points' => [['name' => 'Jakarta', 'count' => 42, 'left' => 50, 'top' => 50, 'active' => 1]],
+            'points' => [['name' => 'Jakarta', 'count' => 42, 'left' => 50, 'top' => 50]],
         ])->assertSessionHasNoErrors();
 
         $stored = CmsSection::contentFor('home.distribution', 'id');
         $this->assertSame('Headline Tunggal Uji', $stored['title_line_1']);
         $this->assertArrayNotHasKey('title_line_2', $stored);
+        $this->assertArrayNotHasKey('active', $stored['points'][0]);
     }
 
     public function test_stats_and_distribution_editors_have_single_locale_switcher(): void

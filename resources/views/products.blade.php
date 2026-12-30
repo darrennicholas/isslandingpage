@@ -319,7 +319,7 @@
     </section>
 
     {{-- Product Comparison --}}
-    @if (($productsComparison['status'] ?? 'published') === 'published' && $comparisonItems->isNotEmpty())
+    @if (($productsComparison['status'] ?? 'published') === 'published' && $comparisonItems->isNotEmpty() && $products->isNotEmpty())
     <section id="product-comparison" class="bg-white py-16 lg:py-24" aria-labelledby="compare-title">
         @php
             $comparisonOptions = $products
@@ -357,16 +357,6 @@
                     return $option;
                 })
                 ->values();
-
-            foreach ($comparisonItems as $comparisonItem) {
-                if (! $comparisonOptions->contains('slug', $comparisonItem['slug'])) {
-                    $comparisonOptions->push($comparisonItem);
-                }
-            }
-
-            if ($comparisonOptions->isEmpty()) {
-                $comparisonOptions = $comparisonItems->values();
-            }
 
             $comparisonDefaults = $comparisonItems
                 ->pluck('slug')

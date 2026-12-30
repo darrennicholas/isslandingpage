@@ -174,7 +174,7 @@
                             >
 
                             @foreach ($distribution['points'] ?? [] as $point)
-                                <button type="button" class="map-dot {{ ! empty($point['active']) ? 'is-active' : '' }}" style="left: {{ $point['left'] }}%; top: {{ $point['top'] }}%" data-city-dot="{{ $point['slug'] }}" aria-label="{{ $point['name'] }}, {{ $point['count'] }} {{ __('lokasi tercatat') }}">
+                                <button type="button" class="map-dot {{ $loop->first ? 'is-active' : '' }}" style="left: {{ $point['left'] }}%; top: {{ $point['top'] }}%" data-city-dot="{{ $point['slug'] }}" aria-label="{{ $point['name'] }}, {{ $point['count'] }} {{ __('lokasi tercatat') }}">
                                     <span class="map-tooltip">
                                         <span class="block text-[10px] font-bold uppercase tracking-[0.12em] text-[#0A303E]">{{ $point['name'] }}</span>
                                         <span class="mt-0.5 block text-[10px] font-medium text-slate-500">{{ $point['count'] }} {{ __('lokasi tercatat') }}</span>
@@ -200,7 +200,7 @@
 
                         <div class="mt-3 flex flex-wrap gap-2">
                             @foreach ($distribution['points'] ?? [] as $point)
-                                <button type="button" class="city-chip {{ ! empty($point['active']) ? 'is-active' : '' }}" data-city-chip="{{ $point['slug'] }}" aria-pressed="{{ ! empty($point['active']) ? 'true' : 'false' }}">{{ $point['name'] }} <span>{{ $point['count'] }}</span></button>
+                                <button type="button" class="city-chip {{ $loop->first ? 'is-active' : '' }}" data-city-chip="{{ $point['slug'] }}" aria-pressed="{{ $loop->first ? 'true' : 'false' }}">{{ $point['name'] }} <span>{{ $point['count'] }}</span></button>
                             @endforeach
                         </div>
                     </div>

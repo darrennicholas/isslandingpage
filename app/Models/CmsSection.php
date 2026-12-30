@@ -206,7 +206,7 @@ class CmsSection extends Model
         return preg_match('/(?:^|_)image(?:_\d+)?$/', $key) === 1
             || str_ends_with($key, '_logo')
             || $key === 'panel_icon'
-            || in_array($key, ['active', 'canonical_url', 'count', 'email', 'event_date', 'hidden_config_slugs', 'icon', 'id', 'left', 'page', 'phone', 'phone_number', 'position', 'robots_index', 'slug', 'sort_order', 'status', 'text_alignment', 'top', 'type', 'value', 'whatsapp', 'year'], true)
+            || in_array($key, ['active', 'canonical_url', 'count', 'email', 'event_date', 'hidden_config_slugs', 'icon', 'id', 'latitude', 'left', 'longitude', 'page', 'phone', 'phone_number', 'position', 'robots_index', 'slug', 'sort_order', 'status', 'text_alignment', 'top', 'type', 'value', 'whatsapp', 'year'], true)
             || str_ends_with($key, '_position')
             || str_ends_with($key, '_slug')
             || str_ends_with($key, '_url')
@@ -438,7 +438,6 @@ class CmsSection extends Model
         $configuredProducts = config('products.details', []);
         $catalogProducts = static::catalogProducts($catalogData);
         $categoryNames = collect(static::productCategories($categoriesData))->pluck('name', 'slug')->all();
-        $hiddenConfigSlugs = array_map('strval', (array) ($catalogData['hidden_config_slugs'] ?? []));
         $configOwners = [];
 
         foreach ($catalogProducts as $catalogIndex => $catalogProduct) {
@@ -459,8 +458,6 @@ class CmsSection extends Model
             }
         }
 
-        $claimedConfigSlugs = array_fill_keys(array_keys($configOwners), true);
-
         $makeConfigRecord = static function (string $slug, array $product): array {
             return [
                 'slug' => $slug,
@@ -478,20 +475,6 @@ class CmsSection extends Model
                 'source' => 'config',
             ];
         };
-
-        foreach ($configuredProducts as $slug => $product) {
-            if (! is_array($product)) {
-                continue;
-            }
-
-            $slug = (string) $slug;
-
-            if (isset($claimedConfigSlugs[$slug]) || in_array($slug, $hiddenConfigSlugs, true)) {
-                continue;
-            }
-
-            $records[$slug] = $makeConfigRecord($slug, $product);
-        }
 
         foreach ($catalogProducts as $catalogIndex => $catalogProduct) {
             $slug = trim((string) ($catalogProduct['slug'] ?? ''));
@@ -715,23 +698,17 @@ class CmsSection extends Model
      */
     public static function bundleItems(array $data): array
     {
-        $defaultFeatures = collect(config('products.details', []))
-            ->filter(fn ($product): bool => is_array($product) && ($product['category'] ?? null) === 'Hemodialisa')
-            ->flatMap(fn (array $product) => collect($product['specs'] ?? [])
-                ->map(fn (string $spec): string => ($product['name'] ?? '').' | '.$spec))
-            ->implode("\n");
-
         return collect($data['items'] ?? [])
             ->filter(fn ($item): bool => is_array($item))
             ->values()
-            ->map(function (array $item, int $index) use ($defaultFeatures): array {
+            ->map(function (array $item, int $index): array {
                 $defaults = [
                     'category' => 'Hemodialisa',
                     'badge' => 'Solusi Hemodialisis',
                     'brand' => 'MKCELLS',
                     'detail_title' => $item['label'] ?? '',
                     'detail_description' => $item['description'] ?? '',
-                    'related_products' => 'MK-HD2, MK-HD1, MK-HDF',
+                    'related_products' => 'MK-HD2, MK-HD1',
                     'product_image_label' => 'Product Image',
                     'primary_button_label' => 'Lihat produk',
                     'primary_button_url' => '/produk/mk-hd2',
@@ -749,7 +726,7 @@ class CmsSection extends Model
                     'discover_title' => 'Produk Hemodialisis Lainnya',
                     'discover_link_label' => 'Jelajahi Semua Produk',
                     'discover_link_url' => '/produk#catalog',
-                    'features' => $defaultFeatures,
+                    'features' => '',
                 ];
 
                 return [

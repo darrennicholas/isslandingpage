@@ -18,7 +18,7 @@
                 ['label' => __('Formulir pertanyaan'), 'description' => __('Judul dan keterangan yang mengiringi formulir kontak.'), 'fields' => $configuredFields->whereIn('name', ['form_eyebrow', 'form_title', 'form_description', 'form_submit_label'])->values()],
             ] : ($section === 'contact.location' ? [
                 ['label' => __('Informasi lokasi'), 'description' => __('Judul dan deskripsi yang tampil di bagian lokasi kantor.'), 'fields' => $configuredFields->whereIn('name', ['eyebrow', 'title', 'description'])->values()],
-                ['label' => __('Titik peta'), 'description' => __('Koordinat ini mengatur peta di halaman kontak dan peta pada footer.'), 'fields' => $configuredFields->whereIn('name', ['latitude', 'longitude'])->values()],
+                ['label' => __('Titik peta & tautan'), 'description' => __('Koordinat ini mengatur peta di halaman kontak dan footer. Tempel link Google Maps di panel pratinjau untuk mengisi koordinat otomatis.'), 'fields' => $configuredFields->whereIn('name', ['latitude', 'longitude', 'maps_url', 'map_image_alt'])->values()],
             ] : [['label' => null, 'description' => null, 'fields' => $configuredFields->values()]]));
         $hasStatusField = collect($config['fields'])->contains(fn ($field) => $field['name'] === 'status');
     @endphp
@@ -283,7 +283,10 @@
                             </div>
                         @else
                             @php
-                                $previewMapUrl = 'https://maps.google.com/maps?q='.urlencode(($data['latitude'] ?? '-6.1528').','.($data['longitude'] ?? '106.7068')).'&z=16&output=embed';
+                                $previewLatitude = trim((string) ($data['latitude'] ?? '')) ?: '-6.1528';
+                                $previewLongitude = trim((string) ($data['longitude'] ?? '')) ?: '106.7068';
+                                $previewMapUrl = 'https://maps.google.com/maps?q='.urlencode($previewLatitude.','.$previewLongitude).'&z=16&output=embed';
+                                $previewMapLink = trim((string) ($data['maps_url'] ?? '')) ?: 'https://maps.google.com/?q='.rawurlencode($previewLatitude.','.$previewLongitude);
                             @endphp
                             <div class="mt-4 overflow-hidden rounded-[9px] border border-[#E1E8E3] bg-[#F7F9FA]">
                                 <div class="p-4">
@@ -291,7 +294,21 @@
                                     <p class="mt-1 font-serif text-lg leading-tight text-[#101820]" data-live-text-preview="title">{{ $data['title'] ?? '' }}</p>
                                     <p class="mt-2 text-[10px] leading-4 text-[#52646B]" data-live-text-preview="description">{{ $data['description'] ?? '' }}</p>
                                 </div>
-                                <iframe src="{{ $previewMapUrl }}" title="{{ __('Pratinjau peta lokasi kantor') }}" class="block h-40 w-full border-0" loading="lazy" data-live-map-preview></iframe>
+                                <div class="border-t border-[#E1E8E3] bg-white p-4">
+                                    <label for="map-url-import" class="block text-[11px] font-bold text-[#21362D]">{{ __('Tempel link Google Maps') }}</label>
+                                    <div class="mt-2 flex gap-2">
+                                        <input id="map-url-import" type="text" data-map-url-import placeholder="https://www.google.com/maps/..." class="h-9 min-w-0 flex-1 rounded-[7px] border border-[#DDE7E1] bg-white px-2.5 text-[11px] text-[#21362D] placeholder:text-[#9AA8A1] focus:border-forest-500 focus:outline-none focus:ring-2 focus:ring-forest-500/10">
+                                        <button type="button" data-map-url-apply class="inline-flex h-9 shrink-0 items-center rounded-[7px] bg-forest-700 px-3 text-[10px] font-bold text-white transition hover:bg-forest-800">{{ __('Terapkan') }}</button>
+                                    </div>
+                                    <p class="mt-1.5 text-[10px] leading-4 text-[#8C9B94]" data-map-url-feedback aria-live="polite">{{ __('Koordinat akan terisi otomatis dari link Google Maps.') }}</p>
+                                    <div class="mt-3 overflow-hidden rounded-[7px] border border-[#E1E8E3]">
+                                        <iframe src="{{ $previewMapUrl }}" title="{{ $data['map_image_alt'] ?? __('Pratinjau peta lokasi kantor') }}" class="block h-40 w-full border-0" loading="lazy" data-live-map-preview></iframe>
+                                    </div>
+                                    <a href="{{ $previewMapLink }}" target="_blank" rel="noopener noreferrer" data-live-map-link class="mt-2 inline-flex items-center gap-1.5 text-[10px] font-bold text-forest-700 transition hover:text-forest-900">
+                                        {{ __('Buka di Google Maps') }}
+                                        <x-icon name="arrow-up-right" class="h-3 w-3" />
+                                    </a>
+                                </div>
                             </div>
                         @endif
                     </div>
@@ -359,18 +376,112 @@
                     document.querySelectorAll(`[data-live-text-preview="${input.dataset.liveTextInput}"]`).forEach((preview) => {
                         preview.textContent = input.value;
                     });
-
-                    if (['latitude', 'longitude'].includes(input.dataset.liveTextInput)) {
-                        const latitude = document.querySelector('[name="fields[latitude]"]')?.value || '-6.1528';
-                        const longitude = document.querySelector('[name="fields[longitude]"]')?.value || '106.7068';
-                        const map = document.querySelector('[data-live-map-preview]');
-
-                        if (map) {
-                            map.src = `https://maps.google.com/maps?q=${encodeURIComponent(`${latitude},${longitude}`)}&z=16&output=embed`;
-                        }
-                    }
                 });
             });
+
+            const liveMapPreview = document.querySelector('[data-live-map-preview]');
+
+            if (liveMapPreview) {
+                const latitudeInput = document.querySelector('[name="fields[latitude]"]');
+                const longitudeInput = document.querySelector('[name="fields[longitude]"]');
+                const mapsUrlInput = document.querySelector('[name="fields[maps_url]"]');
+                const mapAltInput = document.querySelector('[name="fields[map_image_alt]"]');
+                const liveMapLink = document.querySelector('[data-live-map-link]');
+                const urlImportInput = document.querySelector('[data-map-url-import]');
+                const urlApplyButton = document.querySelector('[data-map-url-apply]');
+                const urlFeedback = document.querySelector('[data-map-url-feedback]');
+
+                const syncMapPreview = () => {
+                    const latitude = latitudeInput?.value.trim() || '-6.1528';
+                    const longitude = longitudeInput?.value.trim() || '106.7068';
+                    liveMapPreview.src = `https://maps.google.com/maps?q=${encodeURIComponent(`${latitude},${longitude}`)}&z=16&output=embed`;
+
+                    if (mapAltInput?.value.trim()) {
+                        liveMapPreview.title = mapAltInput.value.trim();
+                    }
+
+                    if (liveMapLink) {
+                        liveMapLink.href = mapsUrlInput?.value.trim() || `https://maps.google.com/?q=${encodeURIComponent(`${latitude},${longitude}`)}`;
+                    }
+                };
+
+                [latitudeInput, longitudeInput, mapsUrlInput, mapAltInput].forEach((input) => {
+                    input?.addEventListener('input', syncMapPreview);
+                });
+
+                if (urlFeedback) {
+                    urlFeedback.classList.add('text-[#8C9B94]');
+                }
+
+                const setUrlFeedback = (message, isError = false) => {
+                    if (!urlFeedback) return;
+
+                    urlFeedback.textContent = message;
+                    urlFeedback.classList.toggle('text-red-600', isError);
+                    urlFeedback.classList.toggle('text-forest-700', !isError);
+                    urlFeedback.classList.toggle('text-[#8C9B94]', false);
+                };
+
+                const parseMapCoordinates = (value) => {
+                    const text = value.trim();
+                    const patterns = [
+                        /!3d(-?\d+(?:\.\d+)?)!4d(-?\d+(?:\.\d+)?)/,
+                        /@(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)/,
+                        /[?&](?:q|ll|query|destination)=(?:loc:)?\s*(-?\d+(?:\.\d+)?)\s*(?:,|%2C)\s*(-?\d+(?:\.\d+)?)/i,
+                        /^(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)$/,
+                    ];
+
+                    for (const pattern of patterns) {
+                        const match = text.match(pattern);
+                        if (!match) continue;
+
+                        const latitude = Number(match[1]);
+                        const longitude = Number(match[2]);
+
+                        if (Number.isFinite(latitude)
+                            && Number.isFinite(longitude)
+                            && latitude >= -90 && latitude <= 90
+                            && longitude >= -180 && longitude <= 180) {
+                            return { latitude, longitude };
+                        }
+                    }
+
+                    return null;
+                };
+
+                const applyMapUrl = () => {
+                    if (!urlImportInput || !latitudeInput || !longitudeInput) return;
+
+                    const value = urlImportInput.value.trim();
+
+                    if (value === '') {
+                        setUrlFeedback('Tempel link Google Maps terlebih dahulu.', true);
+                        return;
+                    }
+
+                    const coordinates = parseMapCoordinates(value);
+
+                    if (!coordinates) {
+                        setUrlFeedback('Koordinat tidak ditemukan. Salin URL Google Maps yang memuat titik lokasi.', true);
+                        return;
+                    }
+
+                    latitudeInput.value = String(coordinates.latitude);
+                    longitudeInput.value = String(coordinates.longitude);
+                    latitudeInput.dispatchEvent(new Event('input', { bubbles: true }));
+                    longitudeInput.dispatchEvent(new Event('input', { bubbles: true }));
+                    setUrlFeedback(`Koordinat terisi: ${coordinates.latitude}, ${coordinates.longitude}`);
+                };
+
+                urlApplyButton?.addEventListener('click', applyMapUrl);
+                urlImportInput?.addEventListener('paste', () => window.setTimeout(applyMapUrl, 0));
+                urlImportInput?.addEventListener('keydown', (event) => {
+                    if (event.key === 'Enter') {
+                        event.preventDefault();
+                        applyMapUrl();
+                    }
+                });
+            }
         </script>
     @endif
 @endsection

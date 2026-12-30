@@ -1,14 +1,14 @@
 @php
     $contactInfo = \App\Models\CmsSection::content('contact.info');
-    $contactSocial = \App\Models\CmsSection::content('contact.social');
     $contactReach = \App\Models\CmsSection::content('contact.reach');
     $contactLocation = \App\Models\CmsSection::content('contact.location');
-    $mapLatitude = trim((string) ($contactSocial['map_latitude'] ?? $contactLocation['latitude'] ?? ''));
-    $mapLongitude = trim((string) ($contactSocial['map_longitude'] ?? $contactLocation['longitude'] ?? ''));
+    $mapLatitude = trim((string) ($contactLocation['latitude'] ?? ''));
+    $mapLongitude = trim((string) ($contactLocation['longitude'] ?? ''));
     $mapQuery = ($mapLatitude !== '' && $mapLongitude !== '')
         ? $mapLatitude.','.$mapLongitude
         : ($contactInfo['address'] ?? 'Green Sedayu Biz Park Jakarta');
     $mapSrc = 'https://maps.google.com/maps?q='.urlencode($mapQuery).'&z=16&output=embed';
+    $mapAlt = trim((string) ($contactLocation['map_image_alt'] ?? '')) ?: __('Peta lokasi kantor');
     $contactEmail = trim((string) ($contactInfo['email_label'] ?? ''));
     $contactEmailHref = $contactEmail === ''
         ? '#'
@@ -90,7 +90,7 @@
     <div class="bg-[#F7F9FA] py-12 sm:py-16">
         <div class="mx-auto grid w-full max-w-[1120px] items-center gap-8 px-5 sm:px-8 md:grid-cols-[0.8fr_1.2fr] md:gap-14">
             <div><p class="text-[10px] font-bold uppercase tracking-wide text-[#55717B]">{{ $contactLocation['eyebrow'] }}</p><h3 class="mt-2 font-serif text-2xl font-semibold leading-tight text-[#101820]">{{ $contactLocation['title'] }}</h3><p class="mt-3 text-sm leading-6 text-[#52646B]">{{ $contactLocation['description'] }}</p></div>
-            <div class="overflow-hidden rounded-xl border border-[#DDE4E6] bg-white shadow-sm"><iframe src="{{ $mapSrc }}" title="{{ $contactInfo['map_image_alt'] ?? __('Peta lokasi kantor') }}" class="block h-[260px] w-full border-0 sm:h-[320px]" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe></div>
+            <div class="overflow-hidden rounded-xl border border-[#DDE4E6] bg-white shadow-sm"><iframe src="{{ $mapSrc }}" title="{{ $mapAlt }}" class="block h-[260px] w-full border-0 sm:h-[320px]" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe></div>
         </div>
     </div>
     @endif

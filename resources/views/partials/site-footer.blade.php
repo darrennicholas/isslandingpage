@@ -7,19 +7,23 @@
     @php
         $contactInfo = \App\Models\CmsSection::content('contact.info');
         $contactInfoPublished = ($contactInfo['status'] ?? 'published') === 'published';
-        $mapLatitude = trim((string) ($contactSocial['map_latitude'] ?? ''));
-        $mapLongitude = trim((string) ($contactSocial['map_longitude'] ?? ''));
+        $contactLocation = \App\Models\CmsSection::content('contact.location');
+        $locationPublished = ($contactLocation['status'] ?? 'published') === 'published';
+        $mapLatitude = trim((string) ($contactLocation['latitude'] ?? ''));
+        $mapLongitude = trim((string) ($contactLocation['longitude'] ?? ''));
         $mapQuery = ($mapLatitude !== '' && $mapLongitude !== '')
             ? $mapLatitude.','.$mapLongitude
             : ($contactInfo['address'] ?? 'Green Sedayu Biz Park Jakarta');
         $mapSrc = 'https://maps.google.com/maps?q='.urlencode($mapQuery).'&z=16&output=embed';
-        $mapLink = trim((string) ($contactInfo['maps_url'] ?? '')) !== ''
-            ? $contactInfo['maps_url']
-            : (trim((string) ($contactSocial['map_link'] ?? '')) !== ''
-                ? $contactSocial['map_link']
-                : (($mapLatitude !== '' && $mapLongitude !== '')
-                    ? 'https://maps.google.com/?q='.$mapLatitude.','.$mapLongitude
-                    : '#'));
+        $mapLink = trim((string) ($contactLocation['maps_url'] ?? ''));
+
+        if ($mapLink === '') {
+            $mapLink = ($mapLatitude !== '' && $mapLongitude !== '')
+                ? 'https://maps.google.com/?q='.rawurlencode($mapLatitude.','.$mapLongitude)
+                : '#';
+        }
+
+        $mapAlt = trim((string) ($contactLocation['map_image_alt'] ?? '')) ?: __('Peta lokasi kantor');
         $contactEmailLabel = trim((string) ($contactInfo['email_label'] ?? ''));
         $contactEmailHref = $contactEmailLabel === ''
             ? '#'
@@ -119,13 +123,15 @@
                     </li>
                 </ul>
 
+                @if ($locationPublished)
                 <div class="mt-4 overflow-hidden rounded-[2px] border border-white/15 bg-white">
-                    <iframe src="{{ $mapSrc }}" title="{{ $contactInfo['map_image_alt'] ?? __('Peta lokasi kantor') }}" class="block h-[160px] w-full border-0 sm:h-[96px]" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe>
+                    <iframe src="{{ $mapSrc }}" title="{{ $mapAlt }}" class="block h-[160px] w-full border-0 sm:h-[96px]" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe>
                 </div>
                 <a href="{{ $mapLink }}" target="_blank" rel="noopener noreferrer" class="mt-1 inline-flex items-center gap-1 text-[10px] font-semibold text-[#A9D9E0] transition hover:text-white">
                     {{ __('Buka di Google Maps') }}
                     <x-icon name="arrow-up-right" class="h-3 w-3" />
                 </a>
+                @endif
             </div>
             @endif
         </div>

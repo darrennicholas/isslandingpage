@@ -580,3 +580,9 @@ body:not(.admin-shell) [data-reveal].reveal-from-bottom {
 body:not(.admin-shell) [data-reveal].reveal-from-bottom.is-visible {
     transform: none;
 }
+
+/* Hide browser-native password reveal so only the custom toggle is shown. */
+input[type='password']::-ms-reveal,
+input[type='password']::-ms-clear {
+    display: none;
+}

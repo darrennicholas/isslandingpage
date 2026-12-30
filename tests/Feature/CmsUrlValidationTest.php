@@ -56,11 +56,17 @@ class CmsUrlValidationTest extends TestCase
             ]),
         ])->assertSessionHasNoErrors();
 
+        $this->actingAs($admin)->put('/admin/konten/contact.location', [
+            'fields' => $this->payload('contact.location', [
+                'maps_url' => 'https://maps.google.com/?q=-6.1528,106.7068',
+            ]),
+        ])->assertSessionHasNoErrors();
+
         $invalidCases = [
             ['home.cta', 'whatsapp_url', 'javascript:alert(1)'],
             ['home.hero', 'primary_url', 'data:text/html,<script>alert(1)</script>'],
-            ['contact.info', 'maps_url', 'ftp://example.com/map'],
-            ['contact.social', 'map_link', 'javascript:alert(1)'],
+            ['contact.location', 'maps_url', 'ftp://example.com/map'],
+            ['contact.location', 'maps_url', 'javascript:alert(1)'],
             ['contact.social', 'quick_1_url', '//evil.example.com/path'],
         ];
 
@@ -97,8 +103,8 @@ class CmsUrlValidationTest extends TestCase
 
         $this->actingAs($admin)->put('/admin/konten/product-comparison/1', [
             'item' => [
-                'slug' => 'mk-hdf',
-                'name' => 'MK-HDF',
+                'slug' => 'typhoid-igg-igm',
+                'name' => 'Typhoid IgG/IgM',
                 'url' => 'javascript:alert(1)',
                 'status' => 'published',
             ],
@@ -135,7 +141,7 @@ class CmsUrlValidationTest extends TestCase
             'robots_index' => '1',
         ])->assertSessionHasErrors('canonical_url');
 
-        $this->actingAs($admin)->put('/admin/konten/product-details/mk-hdf', [
+        $this->actingAs($admin)->put('/admin/konten/product-details/mk-hd2', [
             'item' => [
                 'status' => 'published',
             ],

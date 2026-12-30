@@ -4,7 +4,7 @@
 
 @section('content')
     @php
-        $discoverProductOptions = config('products.details', []);
+        $discoverProductOptions = $discoverProductOptions ?? [];
     @endphp
     <div class="mx-auto w-full max-w-[1100px]">
         <div class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">

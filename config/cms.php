@@ -112,14 +112,14 @@ return [
                 'paragraph' => 'Jaringan logistik kami memastikan pengiriman tepat waktu ke rumah sakit, klinik, dan laboratorium, didukung layanan purna jual: pelatihan tenaga medis, pemeliharaan, dan dukungan teknis.',
                 'map_alt' => 'Peta Indonesia dengan titik layanan ISS',
                 'points' => [
-                    ['name' => 'Jakarta', 'count' => 42, 'left' => 32, 'top' => 62, 'active' => false],
-                    ['name' => 'Surabaya', 'count' => 28, 'left' => 40, 'top' => 60, 'active' => false],
-                    ['name' => 'Medan', 'count' => 14, 'left' => 14, 'top' => 31, 'active' => true],
-                    ['name' => 'Palembang', 'count' => 10, 'left' => 22, 'top' => 49, 'active' => false],
-                    ['name' => 'Balikpapan', 'count' => 9, 'left' => 52, 'top' => 40, 'active' => false],
-                    ['name' => 'Makassar', 'count' => 11, 'left' => 54, 'top' => 55, 'active' => false],
-                    ['name' => 'Denpasar', 'count' => 8, 'left' => 43, 'top' => 68, 'active' => false],
-                    ['name' => 'Jayapura', 'count' => 4, 'left' => 79, 'top' => 49, 'active' => false],
+                    ['name' => 'Jakarta', 'count' => 42, 'left' => 32, 'top' => 62],
+                    ['name' => 'Surabaya', 'count' => 28, 'left' => 40, 'top' => 60],
+                    ['name' => 'Medan', 'count' => 14, 'left' => 14, 'top' => 31],
+                    ['name' => 'Palembang', 'count' => 10, 'left' => 22, 'top' => 49],
+                    ['name' => 'Balikpapan', 'count' => 9, 'left' => 52, 'top' => 40],
+                    ['name' => 'Makassar', 'count' => 11, 'left' => 54, 'top' => 55],
+                    ['name' => 'Denpasar', 'count' => 8, 'left' => 43, 'top' => 68],
+                    ['name' => 'Jayapura', 'count' => 4, 'left' => 79, 'top' => 49],
                 ],
             ],
             'fields' => [
@@ -304,7 +304,7 @@ return [
 
         'contact.info' => [
             'label' => 'Informasi Kontak',
-            'description' => 'Atur alamat, telepon, email, WhatsApp, dan peta yang tampil di footer.',
+            'description' => 'Atur alamat, telepon, email, dan WhatsApp yang tampil di footer.',
             'icon' => 'phone',
             'defaults' => [
                 'status' => 'published',
@@ -313,8 +313,6 @@ return [
                 'email_label' => 'sales.hd@interskalagroup.com',
                 'whatsapp_label' => '+62 811-1391-0912',
                 'whatsapp_url' => 'https://wa.me/6281113910912',
-                'maps_url' => 'https://maps.google.com/?q=Green+Sedayu+Biz+Park+DM+15+No+116+Kalideres+Jakarta+Barat',
-                'map_image_alt' => 'Peta lokasi kantor Interskala Sehat Sejahtera',
             ],
             'fields' => [
                 ['name' => 'status', 'label' => 'Status publikasi', 'type' => 'select', 'options' => ['published' => 'Published', 'draft' => 'Draft'], 'rules' => ['required', 'in:published,draft']],
@@ -323,8 +321,6 @@ return [
                 ['name' => 'email_label', 'label' => 'Email', 'type' => 'text', 'rules' => ['nullable', 'string', 'max:120']],
                 ['name' => 'whatsapp_label', 'label' => 'Nomor WhatsApp', 'type' => 'text', 'rules' => ['nullable', 'string', 'max:60']],
                 ['name' => 'whatsapp_url', 'label' => 'URL WhatsApp', 'type' => 'text', 'rules' => ['nullable', 'string', 'max:255']],
-                ['name' => 'maps_url', 'label' => 'URL peta', 'type' => 'text', 'rules' => ['nullable', 'string', 'max:500']],
-                ['name' => 'map_image_alt', 'label' => 'Alt text gambar peta', 'type' => 'text', 'rules' => ['nullable', 'string', 'max:160']],
             ],
         ],
 
@@ -391,7 +387,7 @@ return [
 
         'contact.location' => [
             'label' => 'Lokasi Kami',
-            'description' => 'Atur judul dan deskripsi lokasi kantor pada halaman kontak.',
+            'description' => 'Atur judul, deskripsi, koordinat, dan tautan Google Maps untuk halaman kontak serta footer.',
             'icon' => 'map-pin',
             'defaults' => [
                 'status' => 'published',
@@ -400,14 +396,18 @@ return [
                 'description' => 'Terletak di kawasan Green Sedayu Biz Park, Kalideres, Jakarta Barat. Rencanakan kunjungan anda.',
                 'latitude' => '-6.1528',
                 'longitude' => '106.7068',
+                'maps_url' => '',
+                'map_image_alt' => 'Peta lokasi kantor Interskala Sehat Sejahtera',
             ],
             'fields' => [
                 ['name' => 'status', 'label' => 'Status publikasi', 'type' => 'select', 'options' => ['published' => 'Published', 'draft' => 'Draft'], 'rules' => ['required', 'in:published,draft']],
                 ['name' => 'eyebrow', 'label' => 'Label bagian', 'type' => 'text', 'rules' => ['nullable', 'string', 'max:80']],
                 ['name' => 'title', 'label' => 'Judul lokasi', 'type' => 'textarea', 'rules' => ['required', 'string', 'max:180']],
                 ['name' => 'description', 'label' => 'Deskripsi lokasi', 'type' => 'textarea', 'rules' => ['nullable', 'string', 'max:500']],
-                ['name' => 'latitude', 'label' => 'Latitude', 'type' => 'text', 'help' => 'Koordinat default kantor saat ini: -6.1528.', 'rules' => ['required', 'numeric', 'between:-90,90']],
-                ['name' => 'longitude', 'label' => 'Longitude', 'type' => 'text', 'help' => 'Koordinat default kantor saat ini: 106.7068.', 'rules' => ['required', 'numeric', 'between:-180,180']],
+                ['name' => 'latitude', 'label' => 'Latitude', 'type' => 'text', 'help' => 'Contoh: -6.1528. Tempel link Google Maps di panel pratinjau untuk mengisi otomatis.', 'rules' => ['required', 'numeric', 'between:-90,90']],
+                ['name' => 'longitude', 'label' => 'Longitude', 'type' => 'text', 'help' => 'Contoh: 106.7068. Tempel link Google Maps di panel pratinjau untuk mengisi otomatis.', 'rules' => ['required', 'numeric', 'between:-180,180']],
+                ['name' => 'maps_url', 'label' => 'Link Google Maps', 'type' => 'text', 'help' => 'Opsional. Kosongkan agar tombol "Buka di Google Maps" otomatis memakai koordinat di atas.', 'rules' => ['nullable', 'string', 'max:500']],
+                ['name' => 'map_image_alt', 'label' => 'Alt text peta', 'type' => 'text', 'rules' => ['nullable', 'string', 'max:160']],
             ],
         ],
 
@@ -428,9 +428,6 @@ return [
                 'copyright_text' => 'PT Interskala Sehat Sejahtera',
                 'privacy_label' => 'Kebijakan Privasi',
                 'privacy_url' => '#',
-                'map_link' => 'https://maps.google.com/?q=-6.1528,106.7068',
-                'map_latitude' => '-6.1528',
-                'map_longitude' => '106.7068',
                 'quick_1_label' => 'Beranda',
                 'quick_1_url' => '/',
                 'quick_2_label' => 'Tentang Kami',
@@ -497,9 +494,6 @@ return [
                 ['name' => 'product_6_url', 'label' => 'Produk 6 - URL', 'type' => 'text', 'rules' => ['nullable', 'string', 'max:255']],
                 ['name' => 'product_7_label', 'label' => 'Produk 7 - label', 'type' => 'text', 'rules' => ['nullable', 'string', 'max:80']],
                 ['name' => 'product_7_url', 'label' => 'Produk 7 - URL', 'type' => 'text', 'rules' => ['nullable', 'string', 'max:255']],
-                ['name' => 'map_link', 'label' => 'Link Google Maps', 'type' => 'text', 'rules' => ['nullable', 'string', 'max:500']],
-                ['name' => 'map_latitude', 'label' => 'Latitude peta', 'type' => 'text', 'rules' => ['nullable', 'string', 'max:30']],
-                ['name' => 'map_longitude', 'label' => 'Longitude peta', 'type' => 'text', 'rules' => ['nullable', 'string', 'max:30']],
             ],
         ],
 

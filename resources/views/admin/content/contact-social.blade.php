@@ -5,9 +5,10 @@
 @section('content')
     @php
         $contactInfo = \App\Models\CmsSection::content('contact.info');
+        $contactLocation = \App\Models\CmsSection::content('contact.location');
         $globalContact = \App\Models\CmsSection::content('home.cta');
-        $previewLatitude = trim((string) ($data['map_latitude'] ?? ''));
-        $previewLongitude = trim((string) ($data['map_longitude'] ?? ''));
+        $previewLatitude = trim((string) ($contactLocation['latitude'] ?? ''));
+        $previewLongitude = trim((string) ($contactLocation['longitude'] ?? ''));
         $previewMapQuery = ($previewLatitude !== '' && $previewLongitude !== '')
             ? $previewLatitude.','.$previewLongitude
             : ($contactInfo['address'] ?? 'Green Sedayu Biz Park Jakarta');
@@ -111,23 +112,15 @@
                 @endforeach
 
                 <section class="rounded-[11px] border border-[#E1E8E3] bg-white p-5 shadow-[0_2px_10px_-6px_rgba(11,51,39,0.15)] sm:p-6">
-                    <h2 class="text-[15px] font-extrabold text-forest-950">{{ __('Peta Lokasi Footer') }}</h2>
-                    <p class="mt-1 text-[11px] leading-5 text-[#7B8A83]">{{ __('Isi link Google Maps atau koordinat titik peta. Kosongkan untuk memakai alamat kantor.') }}</p>
-
-                    <div class="mt-5">
-                        <label for="field-map-link" class="block text-[12px] font-bold text-[#21362D]">{{ __('Link Google Maps') }}</label>
-                        <input id="field-map-link" type="text" name="fields[map_link]" value="{{ old('fields.map_link', $data['map_link'] ?? '') }}" placeholder="https://maps.google.com/..." class="mt-2 h-11 w-full rounded-[9px] border border-[#DDE7E1] bg-white px-3.5 text-sm text-[#21362D] placeholder:text-[#9AA8A1] focus:border-forest-500 focus:outline-none focus:ring-2 focus:ring-forest-500/10">
-                    </div>
-
-                    <div class="mt-4 grid gap-4 sm:grid-cols-2">
+                    <div class="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
                         <div>
-                            <label for="field-map-latitude" class="block text-[12px] font-bold text-[#21362D]">{{ __('Latitude') }}</label>
-                            <input id="field-map-latitude" type="text" name="fields[map_latitude]" value="{{ old('fields.map_latitude', $data['map_latitude'] ?? '') }}" placeholder="-6.1528" class="mt-2 h-11 w-full rounded-[9px] border border-[#DDE7E1] bg-white px-3.5 text-sm text-[#21362D] placeholder:text-[#9AA8A1] focus:border-forest-500 focus:outline-none focus:ring-2 focus:ring-forest-500/10">
+                            <h2 class="text-[15px] font-extrabold text-forest-950">{{ __('Peta Lokasi Footer') }}</h2>
+                            <p class="mt-1 text-[11px] leading-5 text-[#7B8A83]">{{ __('Peta footer mengikuti koordinat dan tautan Google Maps di menu Lokasi Kami.') }}</p>
                         </div>
-                        <div>
-                            <label for="field-map-longitude" class="block text-[12px] font-bold text-[#21362D]">{{ __('Longitude') }}</label>
-                            <input id="field-map-longitude" type="text" name="fields[map_longitude]" value="{{ old('fields.map_longitude', $data['map_longitude'] ?? '') }}" placeholder="106.7068" class="mt-2 h-11 w-full rounded-[9px] border border-[#DDE7E1] bg-white px-3.5 text-sm text-[#21362D] placeholder:text-[#9AA8A1] focus:border-forest-500 focus:outline-none focus:ring-2 focus:ring-forest-500/10">
-                        </div>
+                        <a href="{{ route('admin.content.edit', ['section' => 'contact.location']) }}" class="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-[7px] border border-[#DDE7E1] bg-white px-3 text-[10px] font-bold text-forest-700 transition hover:border-forest-300 hover:bg-forest-50">
+                            <x-icon name="map-pin" class="h-3.5 w-3.5" />
+                            {{ __('Atur Lokasi') }}
+                        </a>
                     </div>
                 </section>
 
@@ -186,9 +179,11 @@
                                 <p class="mt-2 leading-4 text-white/75">{{ $contactInfo['address'] ?? '' }}</p>
                                 <p class="mt-1 text-white/75">{{ $globalContact['whatsapp_label'] ?? '' }}</p>
                                 <p class="mt-1 break-all text-white/75">{{ $contactInfo['email_label'] ?? '' }}</p>
+                                @if (($contactLocation['status'] ?? 'published') === 'published')
                                 <div class="mt-2 overflow-hidden rounded-[4px] border border-white/15 bg-white">
-                                    <iframe src="{{ $previewMapSrc }}" title="{{ __('Peta lokasi kantor') }}" class="block w-full border-0" style="height: 3rem; width: 100%; border: 0;" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe>
+                                    <iframe src="{{ $previewMapSrc }}" title="{{ $contactLocation['map_image_alt'] ?? __('Peta lokasi kantor') }}" class="block w-full border-0" style="height: 3rem; width: 100%; border: 0;" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe>
                                 </div>
+                                @endif
                             </div>
 
                             <div>
@@ -220,7 +215,7 @@
                         </div>
                     </div>
 
-                    <p class="mt-3 text-[10px] leading-4 text-[#8C9B94]">{{ __('Pratinjau mengikuti susunan footer di landing page. Kolom Kontak mengikuti menu Informasi Kontak.') }}</p>
+                    <p class="mt-3 text-[10px] leading-4 text-[#8C9B94]">{{ __('Pratinjau mengikuti susunan footer di landing page. Kolom Kontak mengikuti menu Informasi Kontak dan peta mengikuti menu Lokasi Kami.') }}</p>
                 </div>
             </aside>
         </form>

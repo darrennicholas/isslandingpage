@@ -61,14 +61,9 @@
                         <input id="field-whatsapp-url" type="text" name="fields[whatsapp_url]" value="{{ old('fields.whatsapp_url', $data['whatsapp_url'] ?? '') }}" placeholder="https://wa.me/..." class="mt-2 h-11 w-full rounded-[9px] border border-[#DDE7E1] bg-white px-3.5 text-sm text-[#21362D] focus:border-forest-500 focus:outline-none focus:ring-2 focus:ring-forest-500/10">
                     </div>
 
-                    <div class="sm:col-span-2">
-                        <label for="field-maps-url" class="block text-[12px] font-bold text-[#21362D]">{{ __('URL Google Maps') }}</label>
-                        <input id="field-maps-url" type="text" name="fields[maps_url]" value="{{ old('fields.maps_url', $data['maps_url'] ?? '') }}" placeholder="https://maps.google.com/..." class="mt-2 h-11 w-full rounded-[9px] border border-[#DDE7E1] bg-white px-3.5 text-sm text-[#21362D] focus:border-forest-500 focus:outline-none focus:ring-2 focus:ring-forest-500/10">
-                    </div>
-
-                    <div class="sm:col-span-2">
-                        <label for="field-map-image-alt" class="block text-[12px] font-bold text-[#21362D]">{{ __('Alt text gambar peta') }}</label>
-                        <input id="field-map-image-alt" type="text" name="fields[map_image_alt]" value="{{ old('fields.map_image_alt', $data['map_image_alt'] ?? '') }}" class="mt-2 h-11 w-full rounded-[9px] border border-[#DDE7E1] bg-white px-3.5 text-sm text-[#21362D] focus:border-forest-500 focus:outline-none focus:ring-2 focus:ring-forest-500/10">
+                    <div class="sm:col-span-2 rounded-[9px] border border-[#E1E8E3] bg-[#FAFCFB] px-3.5 py-3 text-[11px] leading-5 text-[#7B8A83]">
+                        {{ __('Pengaturan peta dan tautan Google Maps kini ada di menu Lokasi Kami.') }}
+                        <a href="{{ route('admin.content.edit', ['section' => 'contact.location']) }}" class="font-bold text-forest-700 hover:text-forest-900">{{ __('Buka Lokasi Kami') }}</a>
                     </div>
                 </div>
 

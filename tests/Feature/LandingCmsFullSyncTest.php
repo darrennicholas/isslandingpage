@@ -114,7 +114,7 @@ class LandingCmsFullSyncTest extends TestCase
             'paragraph' => 'SYNC-DIST-PARAGRAPH',
             'stat_1_label' => 'SYNC-DIST-STAT',
         ], [
-            'points' => [['name' => 'SYNC-DIST-CITY', 'count' => 7, 'left' => 50, 'top' => 50, 'active' => 1]],
+            'points' => [['name' => 'SYNC-DIST-CITY', 'count' => 7, 'left' => 50, 'top' => 50]],
         ]);
         $this->assertSees('/', [
             'SYNC-DIST-EYEBROW', 'SYNC-DIST-TITLE-1', 'SYNC-DIST-PARAGRAPH', 'SYNC-DIST-STAT', 'SYNC-DIST-CITY',
@@ -284,8 +284,8 @@ class LandingCmsFullSyncTest extends TestCase
         ]);
         $this->actingAs($admin)->put('/admin/konten/product-comparison/1', [
             'item' => [
-                'slug' => 'mk-hdf', 'name' => 'SYNC-CMP-NAME', 'description' => 'SYNC-CMP-ITEM-DESC',
-                'url' => '/produk/mk-hdf', 'status' => 'published',
+                'slug' => 'typhoid-igg-igm', 'name' => 'SYNC-CMP-NAME', 'description' => 'SYNC-CMP-ITEM-DESC',
+                'url' => '/produk/typhoid-igg-igm', 'status' => 'published',
                 'features' => [['title' => 'SYNC-CMP-FEATURE', 'text' => 'SYNC-CMP-FEATURE-TEXT']],
                 'specs' => [['label' => 'SYNC-CMP-SPEC', 'value' => 'SYNC-CMP-SPEC-VALUE']],
             ],
@@ -405,8 +405,11 @@ class LandingCmsFullSyncTest extends TestCase
             ->assertOk()
             ->assertSee('Daftar Produk')
             ->assertSee('MK-HD2')
-            ->assertSee('MK-HDF')
-            ->assertSee('Detail produk');
+            ->assertSee('MK-HD1')
+            ->assertDontSee('MK-HDF')
+            ->assertDontSee('MKCELLS Rapid Test')
+            ->assertSee('Detail produk')
+            ->assertViewHas('items', fn (array $items): bool => count($items) === count(CmsSection::catalogProducts(CmsSection::contentFor('products.catalog', 'id'))));
 
         $this->actingAs($admin)
             ->get('/admin/konten/products/1/edit')
@@ -415,14 +418,14 @@ class LandingCmsFullSyncTest extends TestCase
             ->assertSee('Detail Halaman')
             ->assertDontSee('Tampilan Header Katalog & Label Kartu')
             ->assertDontSee('Tampilan Halaman Detail Produk (Global)')
-            ->assertSee('Tampilan Section Temukan Lainnya')
-            ->assertSee('fields[detail_related_eyebrow]', false)
-            ->assertSee('fields[detail_related_title_prefix]', false)
-            ->assertSee('fields[detail_related_link_label]', false)
+            ->assertDontSee('Tampilan Section Temukan Lainnya')
+            ->assertDontSee('fields[detail_related_eyebrow]', false)
+            ->assertDontSee('fields[detail_related_title_prefix]', false)
+            ->assertDontSee('fields[detail_related_link_label]', false)
             ->assertSee('data-related-picker', false)
             ->assertSee('data-content-locale-tabs-slot', false)
             ->assertSee('data-related-checkbox', false)
-            ->assertSee(asset('images/products/mk-hdf-product.png'), false)
+            ->assertSee(asset('images/products/mk-hd1-product.png'), false)
             ->assertSee('Spesifikasi Produk')
             ->assertSee('Tentang Produk Ini')
             ->assertSee('Produk Terkait')
@@ -474,7 +477,7 @@ class LandingCmsFullSyncTest extends TestCase
                 'type' => 'SYNC-DETAIL-TYPE',
                 'specs' => "SYNC-SPEC-ONE\nSYNC-SPEC-TWO",
                 'about' => "SYNC-ABOUT-ONE\n\nSYNC-ABOUT-TWO",
-                'related_products' => 'mk-hdf, mk-hd1',
+                'related_products' => 'mk-hd1, typhoid-igg-igm',
                 'status' => 'published',
             ],
         ])->assertSessionHasNoErrors()->assertRedirect('/admin/konten/products');
@@ -493,13 +496,12 @@ class LandingCmsFullSyncTest extends TestCase
                 'SYNC-RELATED-TITLE', 'SYNC-RELATED-LINK', 'SYNC-PRIMARY-BUTTON', 'SYNC-SECONDARY-BUTTON',
                 'https://wa.me/629999', url('/produk'),
             ],
-            'MK-HDF', 'MK-HD1',
+            'MK-HD1', 'Typhoid IgG/IgM',
         ]);
 
         $this->actingAs($admin)
             ->get('/admin/konten/product-details/mk-hdf/edit')
-            ->assertOk()
-            ->assertSee('MK-HDF');
+            ->assertNotFound();
 
         $this->actingAs($admin)->post('/admin/konten/products', [
             'item' => [
@@ -556,6 +558,36 @@ class LandingCmsFullSyncTest extends TestCase
 
         $this->withSession(['locale' => 'id'])->get('/produk/cms-only-product')->assertNotFound();
         $this->withSession(['locale' => 'id'])->get('/produk')->assertDontSee('CMS Only Product');
+    }
+
+    public function test_config_only_products_are_not_exposed_in_admin_catalog_or_landing(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $catalog = CmsSection::catalogProducts(CmsSection::contentFor('products.catalog', 'id'));
+
+        $this->actingAs($admin)
+            ->get('/admin/konten/products')
+            ->assertOk()
+            ->assertViewHas('items', fn (array $items): bool => count($items) === count($catalog))
+            ->assertSee('MK-HD2')
+            ->assertDontSee('MK-HDF')
+            ->assertDontSee('MKCELLS Rapid Test');
+
+        $this->actingAs($admin)
+            ->get('/admin/konten/products.bundles/1/edit')
+            ->assertOk()
+            ->assertSee('value="mk-hd2"', false)
+            ->assertDontSee('value="mk-hdf"', false)
+            ->assertDontSee('value="mkcells-rapid-test"', false);
+
+        $this->assertSees('/produk', ['MK-HD2', 'MK-HD1']);
+        $this->withSession(['locale' => 'id'])->get('/produk')
+            ->assertOk()
+            ->assertDontSee('MK-HDF')
+            ->assertDontSee('MKCELLS Rapid Test');
+
+        $this->withSession(['locale' => 'id'])->get('/produk/mk-hdf')->assertNotFound();
+        $this->withSession(['locale' => 'id'])->get('/produk/mkcells-rapid-test')->assertNotFound();
     }
 
     public function test_bundling_edit_tabs_save_card_and_detail_together(): void
@@ -845,18 +877,23 @@ class LandingCmsFullSyncTest extends TestCase
         $this->putSection('contact.location', [
             'status' => 'published', 'eyebrow' => 'SYNC-LOC-EB', 'title' => 'SYNC-LOC-TITLE',
             'description' => 'SYNC-LOC-DESC', 'latitude' => '-6.2', 'longitude' => '106.8',
+            'maps_url' => 'https://maps.google.com/?q=sync-location', 'map_image_alt' => 'SYNC-LOCATION-MAP-ALT',
         ]);
-        $this->assertSees('/kontak', ['SYNC-LOC-EB', 'SYNC-LOC-TITLE', 'SYNC-LOC-DESC']);
+        $this->assertSees('/kontak', [
+            'SYNC-LOC-EB', 'SYNC-LOC-TITLE', 'SYNC-LOC-DESC', 'title="SYNC-LOCATION-MAP-ALT"', 'q=-6.2%2C106.8',
+        ]);
+        $this->assertSees('/', [
+            'title="SYNC-LOCATION-MAP-ALT"', 'href="https://maps.google.com/?q=sync-location"',
+        ]);
 
         $this->putSection('contact.info', [
             'status' => 'published', 'address' => 'SYNC-INFO-ADDRESS', 'phone_label' => 'SYNC-INFO-PHONE 021-555-0100',
             'email_label' => 'sync-info@example.com', 'whatsapp_label' => 'SYNC-INFO-WA',
-            'whatsapp_url' => 'https://wa.me/628111', 'maps_url' => 'https://maps.google.com/?q=sync-info',
-            'map_image_alt' => 'SYNC-INFO-MAP-ALT',
+            'whatsapp_url' => 'https://wa.me/628111',
         ]);
         $this->assertSees('/kontak', [
             'SYNC-INFO-ADDRESS', 'SYNC-INFO-PHONE', 'sync-info@example.com', 'SYNC-INFO-WA',
-            'href="https://wa.me/628111"', 'href="https://maps.google.com/?q=sync-info"',
+            'href="https://wa.me/628111"',
         ]);
         $this->assertSees('/', ['SYNC-INFO-ADDRESS', 'SYNC-INFO-PHONE', 'sync-info@example.com', 'SYNC-INFO-WA']);
 
@@ -876,12 +913,12 @@ class LandingCmsFullSyncTest extends TestCase
             'instagram_url' => 'https://instagram.com/sync', 'facebook_url' => 'https://facebook.com/sync',
             'quick_1_label' => 'SYNC-QUICK-1', 'quick_1_url' => '/sync-quick', 'quick_6_label' => 'SYNC-QUICK-6',
             'product_1_label' => 'SYNC-PRODUCT-LINK-1', 'product_7_label' => 'SYNC-PRODUCT-LINK-7',
-            'map_link' => 'https://maps.google.com/?q=sync-social',
         ]);
         $this->assertSees('/', [
             'SYNC-SOCIAL-TAGLINE', 'SYNC-SOCIAL-MEMBER', 'SYNC-SOCIAL-COPY', 'SYNC-SOCIAL-PRIVACY',
             'https://example.com/privacy', 'SYNC-ISS-ALT', 'SYNC-GROUP-ALT', 'https://instagram.com/sync',
             'https://facebook.com/sync', 'SYNC-QUICK-1', 'SYNC-QUICK-6', 'SYNC-PRODUCT-LINK-1', 'SYNC-PRODUCT-LINK-7',
+            'href="https://maps.google.com/?q=sync-location"',
         ]);
 
         $this->putSection('contact.social', ['status' => 'draft', 'tagline' => 'SYNC-SOCIAL-TAGLINE']);
@@ -1013,7 +1050,7 @@ class LandingCmsFullSyncTest extends TestCase
                 'type' => 'Hemodialysis',
                 'specs' => 'SPEC-LAMA',
                 'about' => 'ABOUT-LAMA',
-                'related_products' => 'mk-hdf, mk-hd1',
+                'related_products' => 'mk-hd1, typhoid-igg-igm',
             ],
         ])->assertSessionHasNoErrors();
 
@@ -1042,7 +1079,7 @@ class LandingCmsFullSyncTest extends TestCase
             $override = collect(CmsSection::productDetailOverrides($detail))->get('mk-hd2-en-baru');
             $this->assertNotNull($override);
             $this->assertSame(['SPEC-LAMA'], $override['specs']);
-            $this->assertSame('mk-hdf, mk-hd1', $override['related_products']);
+            $this->assertSame('mk-hd1, typhoid-igg-igm', $override['related_products']);
         }
 
         $this->assertSees('/produk/mk-hd2-en-baru', ['MK-HD2', 'SPEC-LAMA']);

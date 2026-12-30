@@ -58,12 +58,6 @@ class AdminContentController extends Controller
             }
         }
 
-        if ($section === 'contact.location') {
-            $contactSocial = $this->content('contact.social');
-            $data['latitude'] = $contactSocial['map_latitude'] ?? $data['latitude'] ?? '-6.1528';
-            $data['longitude'] = $contactSocial['map_longitude'] ?? $data['longitude'] ?? '106.7068';
-        }
-
         $record = CmsSection::query()->where('key', CmsSection::storageKey($section, $this->contentLocale()))->first();
         $view = match ($section) {
             'home.stats' => 'admin.content.stats',
@@ -725,10 +719,15 @@ class AdminContentController extends Controller
      */
     private function comparisonItemsWithCatalog(string $section, array &$data): array
     {
-        $items = CmsSection::comparisonItems($data);
+        $catalogProducts = CmsSection::catalogProducts($this->content('products.catalog'));
+        $catalogSlugs = array_column($catalogProducts, 'slug');
+        $items = array_values(array_filter(
+            CmsSection::comparisonItems($data),
+            fn (array $item): bool => in_array($item['slug'], $catalogSlugs, true),
+        ));
         $existingSlugs = collect($items)->pluck('slug')->all();
         $nextId = max(array_column($items, 'id') ?: [0]) + 1;
-        $added = false;
+        $added = count($items) !== count(CmsSection::comparisonItems($data));
         $defaultItems = collect(config('cms.sections', [])['products.comparison']['defaults']['items'] ?? [])->keyBy('slug');
 
         foreach ($items as &$item) {
@@ -750,7 +749,7 @@ class AdminContentController extends Controller
         }
         unset($item);
 
-        foreach (CmsSection::catalogProducts($this->content('products.catalog')) as $product) {
+        foreach ($catalogProducts as $product) {
             if (in_array($product['slug'], $existingSlugs, true)) {
                 continue;
             }
@@ -1076,29 +1075,35 @@ class AdminContentController extends Controller
      */
     private function comparisonProducts(): array
     {
-        $catalogData = $this->content('products.catalog');
-        $catalogItems = CmsSection::catalogProducts($catalogData);
-        $claimedConfigSlugs = collect($catalogItems)->pluck('config_slug')->filter()->map(fn ($value): string => (string) $value)->all();
-        $hiddenConfigSlugs = collect($catalogData['hidden_config_slugs'] ?? [])->map(fn ($value): string => (string) $value)->all();
-        $catalog = collect($catalogItems)
+        return collect(CmsSection::catalogProducts($this->content('products.catalog')))
             ->mapWithKeys(fn (array $product): array => [
                 $product['slug'] => [
                     'name' => $product['name'],
                     'category' => $product['category'],
                     'image' => $product['image'],
                 ],
-            ]);
+            ])
+            ->all();
+    }
 
-        $configured = collect(config('products.details', []))
-            ->reject(fn (array $product, string $slug): bool => in_array((string) $slug, $claimedConfigSlugs, true)
-                || in_array((string) $slug, $hiddenConfigSlugs, true))
-            ->map(fn (array $product): array => [
-                'name' => $product['name'] ?? '',
-                'category' => $product['category'] ?? '',
-                'image' => $product['image'] ?? '',
-            ]);
+    /**
+     * @return array<string, array<string, string>>
+     */
+    private function catalogProductOptions(): array
+    {
+        $categoryNames = collect(CmsSection::productCategories($this->content('products.categories')))
+            ->pluck('name', 'slug');
 
-        return $catalog->union($configured)->all();
+        return collect(CmsSection::catalogProducts($this->content('products.catalog')))
+            ->mapWithKeys(fn (array $product): array => [
+                $product['slug'] => [
+                    'name' => $product['name'],
+                    'category' => $categoryNames[$product['category']] ?? $product['category'],
+                    'image' => $product['image'],
+                    'description' => $product['description'],
+                ],
+            ])
+            ->all();
     }
 
     /**
@@ -1588,25 +1593,6 @@ class AdminContentController extends Controller
                 'source' => $record['source'] ?? 'catalog',
             ];
         })->values()->all();
-
-        foreach ($records as $slug => $record) {
-            if (($record['source'] ?? '') !== 'config') {
-                continue;
-            }
-
-            $items[] = [
-                'id' => null,
-                'slug' => $slug,
-                'name' => $record['name'],
-                'category' => $record['category'],
-                'category_name' => $record['category'],
-                'brand' => $record['brand'],
-                'description' => $record['description'],
-                'image' => $record['image'],
-                'status' => $record['status'] ?? 'published',
-                'source' => 'config',
-            ];
-        }
 
         return view('admin.content.products', compact('section', 'config', 'data', 'items'));
     }
@@ -2379,8 +2365,9 @@ class AdminContentController extends Controller
             'status' => 'draft',
         ];
         $isCreating = true;
+        $discoverProductOptions = $this->catalogProductOptions();
 
-        return view('admin.content.bundle-edit', compact('section', 'data', 'item', 'isCreating'));
+        return view('admin.content.bundle-edit', compact('section', 'data', 'item', 'isCreating', 'discoverProductOptions'));
     }
 
     /**
@@ -2429,6 +2416,7 @@ class AdminContentController extends Controller
             'data' => $data,
             'item' => $current,
             'isCreating' => false,
+            'discoverProductOptions' => $this->catalogProductOptions(),
         ]);
     }
 
@@ -2464,6 +2452,7 @@ class AdminContentController extends Controller
             'config' => $config,
             'data' => $data,
             'item' => $current,
+            'discoverProductOptions' => $this->catalogProductOptions(),
         ]);
     }
 
@@ -2503,6 +2492,8 @@ class AdminContentController extends Controller
      */
     private function validateBundleDetail(Request $request): void
     {
+        $productSlugs = array_keys($this->catalogProductOptions());
+
         $request->validate([
             'item.category' => ['nullable', 'string', 'max:80'],
             'item.badge' => ['nullable', 'string', 'max:120'],
@@ -2527,9 +2518,9 @@ class AdminContentController extends Controller
             'item.discover_title' => ['nullable', 'string', 'max:160'],
             'item.discover_link_label' => ['nullable', 'string', 'max:80'],
             'item.discover_link_url' => ['nullable', 'string', 'max:255', new SafeUrl],
-            'item.discover_product_1' => ['nullable', 'string', Rule::in(array_keys(config('products.details', [])))],
-            'item.discover_product_2' => ['nullable', 'string', Rule::in(array_keys(config('products.details', [])))],
-            'item.discover_product_3' => ['nullable', 'string', Rule::in(array_keys(config('products.details', [])))],
+            'item.discover_product_1' => ['nullable', 'string', Rule::in($productSlugs)],
+            'item.discover_product_2' => ['nullable', 'string', Rule::in($productSlugs)],
+            'item.discover_product_3' => ['nullable', 'string', Rule::in($productSlugs)],
             'item.features' => ['nullable', 'string', 'max:2000'],
             'item_detail_image' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:4096'],
             'detail_logo' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:4096'],
@@ -2721,7 +2712,7 @@ class AdminContentController extends Controller
             'brand' => (string) $request->input('item.brand', 'MKCELLS'),
             'detail_title' => (string) $request->input('item.detail_title', ''),
             'detail_description' => (string) $request->input('item.detail_description', ''),
-            'related_products' => (string) $request->input('item.related_products', 'MK-HD2, MK-HD1, MK-HDF'),
+            'related_products' => (string) $request->input('item.related_products', 'MK-HD2, MK-HD1'),
             'product_image_label' => (string) $request->input('item.product_image_label', 'Product Image'),
             'primary_button_label' => (string) $request->input('item.primary_button_label', 'Lihat produk'),
             'primary_button_url' => (string) $request->input('item.primary_button_url', '/produk/mk-hd2'),
@@ -3022,17 +3013,14 @@ class AdminContentController extends Controller
         }
 
         if ($section === 'contact.info') {
-            unset($data['phone_url'], $data['email_url'], $data['map_image']);
+            unset($data['phone_url'], $data['email_url'], $data['map_image'], $data['maps_url'], $data['map_image_alt']);
+        }
+
+        if ($section === 'contact.social') {
+            unset($data['map_link'], $data['map_latitude'], $data['map_longitude']);
         }
 
         $this->saveSection($section, $data);
-
-        if ($section === 'contact.location') {
-            $contactSocial = $this->content('contact.social');
-            $contactSocial['map_latitude'] = $data['latitude'] ?? '-6.1528';
-            $contactSocial['map_longitude'] = $data['longitude'] ?? '106.7068';
-            $this->saveSection('contact.social', $contactSocial);
-        }
 
         $redirect = in_array($section, ['about.vision', 'about.missions'], true)
             ? redirect()->route('admin.content.vision-missions')
@@ -3064,7 +3052,6 @@ class AdminContentController extends Controller
         $rules['points.*.count'] = ['required', 'integer', 'min:0', 'max:100000'];
         $rules['points.*.left'] = ['required', 'numeric', 'min:0', 'max:100'];
         $rules['points.*.top'] = ['required', 'numeric', 'min:0', 'max:100'];
-        $rules['points.*.active'] = ['nullable', 'boolean'];
 
         $request->validate($rules, [], $attributes);
 
@@ -3119,19 +3106,11 @@ class AdminContentController extends Controller
                     'count' => (int) $point['count'],
                     'left' => (float) $point['left'],
                     'top' => (float) $point['top'],
-                    'active' => ! empty($point['active']),
                 ];
             })
             ->all();
 
-        $activeIndex = collect($points)->search(fn (array $point): bool => $point['active']);
-        $activeIndex = $activeIndex === false ? 0 : $activeIndex;
-
-        $data['points'] = array_map(
-            fn (array $point, int $index): array => [...$point, 'active' => $index === $activeIndex],
-            $points,
-            array_keys($points),
-        );
+        $data['points'] = $points;
 
         $this->saveSection($section, $data);
 
@@ -3239,7 +3218,7 @@ class AdminContentController extends Controller
      */
     private function isUrlFieldName(string $name): bool
     {
-        return $name === 'map_link' || str_ends_with($name, '_url');
+        return str_ends_with($name, '_url');
     }
 
     /**
