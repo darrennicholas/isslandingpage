@@ -19,6 +19,15 @@
             ->unique()
             ->values()
             ->all();
+        $relatedOptions = collect($serviceOptions)
+            ->map(fn (array $option): array => [
+                'slug' => $option['slug'],
+                'name' => $option['name'],
+                'eyebrow' => $option['eyebrow'],
+                'image' => ! empty($option['image']) ? asset($option['image']) : '',
+            ])
+            ->values()
+            ->all();
         $tabBase = 'inline-flex h-9 items-center gap-2 rounded-[8px] px-4 text-[12px] font-bold transition';
         $activeTabClass = 'bg-forest-700 text-white shadow-[0_3px_10px_-4px_rgba(27,115,85,0.55)]';
         $idleTabClass = 'text-[#5F7068] hover:bg-white/80';
@@ -191,33 +200,48 @@
                             </div>
                         </div>
 
-                        <div class="sm:col-span-2">
+                        <div class="sm:col-span-2" data-service-related-picker>
                             <label class="block text-[12px] font-bold text-[#21362D]">{{ __('Layanan Terkait') }}</label>
                             <input type="hidden" name="related_services_present" value="1">
-                            <p class="mt-1.5 text-[10px] leading-4 text-[#8C9B94]">{{ __('Centang layanan yang tampil di bagian Layanan Lainnya. Kosongkan untuk otomatis menampilkan layanan published lainnya.') }}</p>
-                            <div class="mt-3 grid gap-2 sm:grid-cols-2">
-                                @forelse ($serviceOptions as $option)
-                                    <label class="flex cursor-pointer items-center gap-3 rounded-[9px] border border-[#E1E8E3] bg-white p-2.5 transition hover:border-forest-300 hover:bg-forest-50/40">
-                                        <input type="checkbox" name="related_services[]" value="{{ $option['slug'] }}" @checked(in_array($option['slug'], $selectedRelated, true)) class="h-4 w-4 shrink-0 accent-forest-700">
-                                        <span class="flex h-11 w-16 shrink-0 items-center justify-center overflow-hidden rounded-[6px] border border-[#E1E8E3] bg-[#F7FAF8] p-1">
-                                            @if (! empty($option['image']))
-                                                <img src="{{ asset($option['image']) }}" alt="{{ $option['name'] }}" class="h-full w-full object-contain">
-                                            @else
-                                                <x-icon name="image" class="h-4 w-4 text-[#8C9B94]" />
+
+                            <div class="relative mt-2">
+                                <button
+                                    type="button"
+                                    data-related-toggle
+                                    aria-expanded="false"
+                                    class="flex h-11 w-full items-center justify-between gap-3 rounded-[9px] border border-[#DDE7E1] bg-white px-3.5 text-left text-sm text-[#21362D] transition focus:border-forest-500 focus:outline-none focus:ring-2 focus:ring-forest-500/10"
+                                >
+                                    <span class="truncate font-medium" data-related-label>{{ count($selectedRelated) > 0 ? count($selectedRelated).' '.__('layanan dipilih') : __('Pilih layanan terkait...') }}</span>
+                                    <x-icon name="chevron-down" class="h-4 w-4 shrink-0 text-[#8C9B94]" />
+                                </button>
+
+                                <div data-related-panel hidden class="absolute left-0 right-0 top-[calc(100%+6px)] z-30 max-h-[360px] overflow-y-auto rounded-[10px] border border-[#E1E8E3] bg-white p-1.5 shadow-[0_18px_45px_-20px_rgba(11,51,39,0.35)]">
+                                    @forelse ($serviceOptions as $option)
+                                        <label class="flex cursor-pointer items-center gap-3 rounded-[8px] p-2 transition hover:bg-forest-50">
+                                            <input type="checkbox" name="related_services[]" value="{{ $option['slug'] }}" @checked(in_array($option['slug'], $selectedRelated, true)) data-related-checkbox class="h-4 w-4 shrink-0 accent-forest-700">
+                                            <span class="flex h-12 w-16 shrink-0 items-center justify-center overflow-hidden rounded-[6px] border border-[#E1E8E3] bg-[#F7FAF8] p-1">
+                                                @if (! empty($option['image']))
+                                                    <img src="{{ asset($option['image']) }}" alt="{{ $option['name'] }}" class="h-full w-full object-contain">
+                                                @else
+                                                    <x-icon name="image" class="h-4 w-4 text-[#8C9B94]" />
+                                                @endif
+                                            </span>
+                                            <span class="min-w-0 flex-1">
+                                                <span class="block truncate text-xs font-bold text-[#21362D]">{{ $option['name'] }}</span>
+                                                <span class="mt-0.5 block truncate text-[10px] text-[#8C9B94]">{{ $option['eyebrow'] }} &middot; {{ $option['slug'] }}</span>
+                                            </span>
+                                            @if (($option['status'] ?? 'published') !== 'published')
+                                                <span class="rounded-full bg-amber-50 px-2 py-0.5 text-[9px] font-bold text-amber-700">{{ __('Draf') }}</span>
                                             @endif
-                                        </span>
-                                        <span class="min-w-0 flex-1">
-                                            <span class="block truncate text-xs font-bold text-[#21362D]">{{ $option['name'] }}</span>
-                                            <span class="mt-0.5 block truncate text-[10px] text-[#8C9B94]">{{ $option['eyebrow'] }} &middot; {{ $option['slug'] }}</span>
-                                        </span>
-                                        @if (($option['status'] ?? 'published') !== 'published')
-                                            <span class="rounded-full bg-amber-50 px-2 py-0.5 text-[9px] font-bold text-amber-700">{{ __('Draf') }}</span>
-                                        @endif
-                                    </label>
-                                @empty
-                                    <p class="rounded-[8px] border border-dashed border-[#DDE7E1] bg-[#FAFCFB] px-3 py-2.5 text-[10px] leading-4 text-[#8C9B94] sm:col-span-2">{{ __('Belum ada layanan lain untuk dipilih.') }}</p>
-                                @endforelse
+                                        </label>
+                                    @empty
+                                        <p class="px-3 py-4 text-center text-xs text-[#8C9B94]">{{ __('Belum ada layanan lain untuk dipilih.') }}</p>
+                                    @endforelse
+                                </div>
                             </div>
+
+                            <p class="mt-1.5 text-[10px] leading-4 text-[#8C9B94]">{{ __('Pilih satu atau beberapa layanan. Kosongkan untuk otomatis menampilkan layanan published lainnya.') }}</p>
+                            <div class="mt-3 grid gap-2 sm:grid-cols-2" data-related-preview></div>
                             @error('related_services')<p class="mt-1.5 text-[10px] font-semibold text-red-600">{{ $message }}</p>@enderror
                             @error('related_services.*')<p class="mt-1.5 text-[10px] font-semibold text-red-600">{{ $message }}</p>@enderror
                         </div>
@@ -268,6 +292,102 @@
             });
 
             moveLocaleTabs('{{ $activeTab }}');
+
+            const picker = document.querySelector('[data-service-related-picker]');
+            if (picker) {
+                const toggle = picker.querySelector('[data-related-toggle]');
+                const panel = picker.querySelector('[data-related-panel]');
+                const label = picker.querySelector('[data-related-label]');
+                const preview = picker.querySelector('[data-related-preview]');
+                const checkboxes = [...picker.querySelectorAll('[data-related-checkbox]')];
+                const options = @json($relatedOptions);
+                const optionMap = Object.fromEntries(options.map((option) => [option.slug, option]));
+
+                const closePanel = () => {
+                    panel.hidden = true;
+                    toggle.setAttribute('aria-expanded', 'false');
+                };
+
+                const render = () => {
+                    const selected = checkboxes.filter((checkbox) => checkbox.checked).map((checkbox) => checkbox.value);
+                    label.textContent = selected.length > 0
+                        ? `${selected.length} {{ __('layanan dipilih') }}`
+                        : '{{ __('Pilih layanan terkait...') }}';
+
+                    preview.replaceChildren();
+
+                    if (selected.length === 0) {
+                        const empty = document.createElement('p');
+                        empty.className = 'rounded-[8px] border border-dashed border-[#DDE7E1] bg-[#FAFCFB] px-3 py-2.5 text-[10px] leading-4 text-[#8C9B94] sm:col-span-2';
+                        empty.textContent = '{{ __('Belum ada layanan terkait dipilih. Layanan akan otomatis diambil dari layanan published lainnya.') }}';
+                        preview.appendChild(empty);
+                        return;
+                    }
+
+                    selected.forEach((slug) => {
+                        const option = optionMap[slug];
+                        if (!option) return;
+
+                        const card = document.createElement('div');
+                        card.className = 'flex items-center gap-3 rounded-[9px] border border-[#E1E8E3] bg-white p-2.5';
+
+                        const thumb = document.createElement('span');
+                        thumb.className = 'flex h-12 w-16 shrink-0 items-center justify-center overflow-hidden rounded-[6px] border border-[#E1E8E3] bg-[#F7FAF8] p-1';
+
+                        if (option.image) {
+                            const image = document.createElement('img');
+                            image.src = option.image;
+                            image.alt = option.name;
+                            image.className = 'h-full w-full object-contain';
+                            thumb.appendChild(image);
+                        } else {
+                            thumb.textContent = '—';
+                        }
+
+                        const copy = document.createElement('span');
+                        copy.className = 'min-w-0 flex-1';
+                        const name = document.createElement('span');
+                        name.className = 'block truncate text-xs font-bold text-[#21362D]';
+                        name.textContent = option.name;
+                        const meta = document.createElement('span');
+                        meta.className = 'mt-0.5 block truncate text-[10px] text-[#8C9B94]';
+                        meta.textContent = `${option.eyebrow} · ${option.slug}`;
+                        copy.append(name, meta);
+
+                        const remove = document.createElement('button');
+                        remove.type = 'button';
+                        remove.className = 'grid h-7 w-8 shrink-0 place-items-center rounded-[6px] border border-[#DDE7E1] bg-white text-sm font-bold text-[#5F7068] transition hover:border-red-200 hover:bg-red-50 hover:text-red-600';
+                        remove.setAttribute('aria-label', `{{ __('Hapus') }} ${option.name}`);
+                        remove.textContent = '×';
+                        remove.addEventListener('click', () => {
+                            const checkbox = checkboxes.find((item) => item.value === slug);
+                            if (checkbox) checkbox.checked = false;
+                            render();
+                        });
+
+                        card.append(thumb, copy, remove);
+                        preview.appendChild(card);
+                    });
+                };
+
+                toggle.addEventListener('click', () => {
+                    const willOpen = panel.hidden;
+                    panel.hidden = !willOpen;
+                    toggle.setAttribute('aria-expanded', String(willOpen));
+                });
+
+                checkboxes.forEach((checkbox) => checkbox.addEventListener('change', render));
+
+                document.addEventListener('click', (event) => {
+                    if (!picker.contains(event.target)) closePanel();
+                });
+
+                document.addEventListener('keydown', (event) => {
+                    if (event.key === 'Escape') closePanel();
+                });
+
+                render();
+            }
 
             const bindImagePreview = (inputSelector, previewSelector) => {
                 document.querySelector(inputSelector)?.addEventListener('change', (event) => {

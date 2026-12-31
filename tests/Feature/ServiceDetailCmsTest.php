@@ -41,7 +41,12 @@ class ServiceDetailCmsTest extends TestCase
             ->assertSee('name="item[detail_type]"', false)
             ->assertSee('name="item[detail_category]"', false)
             ->assertSee('name="item[detail_provider]"', false)
-            ->assertSee('name="related_services_present"', false);
+            ->assertSee('name="related_services_present"', false)
+            ->assertSee('data-service-related-picker', false)
+            ->assertSee('data-related-toggle', false)
+            ->assertSee('data-related-panel', false)
+            ->assertSee('data-related-preview', false)
+            ->assertSee('data-related-checkbox', false);
     }
 
     public function test_admin_can_update_service_detail_fields_slug_and_image(): void
